@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CHRONO-BUZZ | Admin Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-surface-variant": "#586064",
+              "on-tertiary-fixed": "#00452d",
+              "surface-container-highest": "#dbe4e7",
+              "on-error-container": "#752121",
+              "outline": "#737c7f",
+              "secondary-fixed": "#e0e3e8",
+              "surface-container": "#eaeff1",
+              "inverse-surface": "#0c0f10",
+              "on-primary-container": "#0048bf",
+              "tertiary-container": "#69f6b8",
+              "on-background": "#2b3437",
+              "on-secondary-fixed": "#3c4044",
+              "surface": "#f8f9fa",
+              "on-primary": "#f8f7ff",
+              "surface-bright": "#f8f9fa",
+              "secondary-dim": "#505358",
+              "tertiary-dim": "#005f40",
+              "surface-container-lowest": "#ffffff",
+              "on-error": "#fff7f6",
+              "error": "#9f403d",
+              "on-tertiary-fixed-variant": "#006544",
+              "outline-variant": "#abb3b7",
+              "error-dim": "#4e0309",
+              "surface-tint": "#0053da",
+              "on-secondary": "#f6f9fe",
+              "secondary": "#5c5f64",
+              "on-tertiary-container": "#005a3c",
+              "primary-fixed-dim": "#c7d3ff",
+              "surface-container-low": "#f1f4f6",
+              "tertiary-fixed": "#69f6b8",
+              "primary-fixed": "#dbe1ff",
+              "on-secondary-container": "#4e5256",
+              "primary": "#0053da",
+              "tertiary": "#006d4a",
+              "on-tertiary": "#e6ffee",
+              "primary-container": "#dbe1ff",
+              "surface-container-high": "#e3e9ec",
+              "secondary-fixed-dim": "#d1d5da",
+              "tertiary-fixed-dim": "#58e7ab",
+              "secondary-container": "#e0e3e8",
+              "surface-dim": "#d1dce0",
+              "on-primary-fixed-variant": "#0050d4",
+              "on-secondary-fixed-variant": "#585c60",
+              "primary-dim": "#0048c1",
+              "on-primary-fixed": "#003798",
+              "inverse-primary": "#618bff",
+              "error-container": "#fe8983",
+              "inverse-on-surface": "#9b9d9e",
+              "on-surface": "#2b3437",
+              "background": "#f8f9fa",
+              "surface-variant": "#dbe4e7"
+            },
+            fontFamily: {
+              "headline": ["Inter"],
+              "body": ["Inter"],
+              "label": ["Inter"]
+            },
+            borderRadius: {"DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-white text-on-surface h-screen overflow-hidden flex flex-col">
+<!-- Top Banner: Status Indicator -->
+<div id="statusBanner" class="w-full bg-yellow-50 py-3 flex items-center justify-center gap-3">
+<span class="relative flex h-3 w-3">
+<span id="statusPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-600 opacity-75"></span>
+<span id="statusDot" class="relative inline-flex rounded-full h-3 w-3 bg-yellow-600"></span>
+</span>
+<span id="statusText" class="text-xl font-black uppercase tracking-[0.2em] text-yellow-700">Connecting...</span>
+</div>
+<!-- Main Content Grid -->
+<main class="flex-1 flex overflow-hidden">
+<!-- Left Column: Connected Teams -->
+<section class="w-80 border-r border-surface-container flex flex-col bg-surface-container-lowest">
+<div class="p-8 border-b border-surface-container">
+<h2 class="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant mb-4">Connected Teams</h2>
+<div class="flex items-baseline gap-2">
+<span id="teamCount" class="text-5xl font-black tracking-tighter">00</span>
+<span class="text-xs font-bold text-tertiary uppercase tracking-wider">Active</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto custom-scrollbar">
+<div id="teamsList" class="py-2">
+<div class="px-8 py-12 text-center text-sm text-on-surface-variant italic">No teams connected</div>
+</div>
+</div>
+</section>
+<!-- Center Column: Primary Controls & Status -->
+<section class="flex-1 flex flex-col items-center justify-center bg-white p-12 text-center border-r border-surface-container">
+<div class="max-w-md w-full">
+<div class="mb-12">
+<div id="buzzerStatusText" class="text-xl font-bold uppercase tracking-[0.2em] text-on-surface-variant">
+Buzzer Disabled
+</div>
+</div>
+<div class="space-y-4">
+<button id="enableBtn" class="w-full h-28 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm">
+<span class="text-2xl font-black tracking-[0.1em]">ENABLE</span>
+<span class="text-[10px] font-bold mt-1 uppercase tracking-widest opacity-80">Activate Listening Mode</span>
+</button>
+<button id="disableBtn" class="w-full h-28 bg-error text-on-error flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm opacity-50 cursor-not-allowed">
+<span class="text-2xl font-black tracking-[0.1em]">DISABLE</span>
+<span class="text-[10px] font-bold mt-1 uppercase tracking-widest opacity-80">Lock All Inputs</span>
+</button>
+<button id="resetBtn" class="w-full h-28 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl hover:bg-surface-container-highest transition-all active:scale-[0.98]">
+<span class="text-2xl font-black tracking-[0.1em] text-on-surface">RESET</span>
+<span class="text-[10px] font-bold text-on-surface-variant mt-1 uppercase tracking-widest">Clear Timeline</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Right Column: Buzz Timeline -->
+<section class="w-80 flex flex-col bg-surface-container-low">
+<div class="p-6 border-b border-surface-container flex justify-between items-center">
+<div>
+<h2 class="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant">Buzz Timeline</h2>
+</div>
+<div id="currentTime" class="text-[9px] font-bold uppercase tracking-widest text-on-surface-variant bg-surface-container px-2 py-1 rounded">
+                --:--:--
+            </div>
+</div>
+<div class="flex-1 overflow-y-auto p-6 space-y-3 custom-scrollbar">
+<div id="timelineList">
+<div class="text-center py-12 text-on-surface-variant">
+<div class="text-sm italic">No buzzes yet</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Mobile Overlay -->
+<div class="md:hidden fixed inset-0 bg-white z-[100] flex flex-col items-center justify-center p-8 text-center">
+<div class="text-lg font-black tracking-tighter mb-4">CHRONO-BUZZ</div>
+<p class="text-sm text-on-surface-variant">Dashboard optimized for desktop displays.</p>
+</div>
+
+<script>
+// CONFIGURATION - Change this to your server address
+const WS_SERVER = 'ws://localhost:8765';
+
+let ws;
+const statusBanner = document.getElementById('statusBanner');
+const statusText = document.getElementById('statusText');
+const statusDot = document.getElementById('statusDot');
+const statusPing = document.getElementById('statusPing');
+const buzzerStatusText = document.getElementById('buzzerStatusText');
+const teamCount = document.getElementById('teamCount');
+const teamsList = document.getElementById('teamsList');
+const timelineList = document.getElementById('timelineList');
+const currentTime = document.getElementById('currentTime');
+const enableBtn = document.getElementById('enableBtn');
+const disableBtn = document.getElementById('disableBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+// Update clock
+function updateClock() {
+    const now = new Date();
+    currentTime.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function connect() {
+    ws = new WebSocket(WS_SERVER);
+
+    ws.onopen = () => {
+        statusBanner.className = 'w-full bg-green-50 py-3 flex items-center justify-center gap-3';
+        statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-green-700';
+        statusText.textContent = 'Connected';
+        statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-green-600';
+        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75';
+        
+        ws.send(JSON.stringify({ type: 'register', client_type: 'admin' }));
+    };
+
+    ws.onmessage = async (event) => {
+        let text = event.data;
+        if (event.data instanceof Blob) {
+            text = await event.data.text();
+        }
+        const data = JSON.parse(text);
+        
+        if (data.type === 'admin_state' || data.type === 'buzz_update') {
+            updateUI(data);
+        }
+    };
+
+    ws.onclose = () => {
+        statusBanner.className = 'w-full bg-red-50 py-3 flex items-center justify-center gap-3';
+        statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-red-700';
+        statusText.textContent = 'Disconnected';
+        statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-red-600';
+        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-75';
+        setTimeout(connect, 2000);
+    };
+
+    ws.onerror = () => {
+        ws.close();
+    };
+}
+
+function updateUI(data) {
+    // Update team count
+    const count = data.connected_clients || 0;
+    teamCount.textContent = count.toString().padStart(2, '0');
+    
+    // Update buzzer status text and button states
+    const hasResults = data.buzz_results && data.buzz_results.length > 0;
+    
+    if (data.enabled) {
+        buzzerStatusText.innerHTML = '<span class="text-tertiary">Buzzer Enabled</span>';
+        // Enable button greyed out, disable active, reset disabled
+        enableBtn.className = 'w-full py-12 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
+        enableBtn.disabled = true;
+        disableBtn.className = 'w-full py-12 bg-error text-on-error flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
+        disableBtn.disabled = false;
+        resetBtn.className = 'w-full py-6 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl opacity-50 cursor-not-allowed';
+        resetBtn.disabled = true;
+    } else {
+        buzzerStatusText.innerHTML = '<span class="text-on-surface-variant">Buzzer Disabled</span>';
+        // Disable button greyed out, enable active, reset active
+        enableBtn.className = 'w-full py-12 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
+        enableBtn.disabled = false;
+        disableBtn.className = 'w-full py-12 bg-error text-on-error flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
+        disableBtn.disabled = true;
+        resetBtn.className = 'w-full py-6 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl hover:bg-surface-container-highest transition-all active:scale-[0.98]';
+        resetBtn.disabled = false;
+    }
+    
+    // Update teams list
+    if (data.clients_list && data.clients_list.length > 0) {
+        teamsList.innerHTML = '';
+        data.clients_list.forEach((client, index) => {
+            const a = document.createElement('a');
+            a.className = `px-8 py-3 flex items-center justify-between group hover:bg-surface-container-low ${index === 0 ? 'bg-primary/5 border-l-4 border-primary' : 'border-l-4 border-transparent'}`;
+            a.href = '#';
+            a.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <span class="material-symbols-outlined ${index === 0 ? 'text-primary' : 'text-on-surface-variant group-hover:text-on-surface'} text-xl">group</span>
+                    <span class="font-bold text-sm tracking-tight ${index === 0 ? '' : 'text-on-surface-variant group-hover:text-on-surface'}">${escapeHtml(client.team_name)}</span>
+                </div>
+                <span class="h-1.5 w-1.5 bg-tertiary rounded-full"></span>
+            `;
+            teamsList.appendChild(a);
+        });
+    } else {
+        teamsList.innerHTML = '<div class="px-8 py-12 text-center text-sm text-on-surface-variant italic">No teams connected</div>';
+    }
+    
+    // Update timeline
+    if (data.buzz_results && data.buzz_results.length > 0) {
+        timelineList.innerHTML = '';
+        data.buzz_results.forEach((result, index) => {
+            const div = document.createElement('div');
+            if (index === 0) {
+                // First place
+                div.className = 'bg-primary p-4 text-on-primary rounded-lg shadow-md';
+                div.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-[9px] font-black uppercase tracking-[0.1em] opacity-80">Rank 01</span>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-lg font-black tracking-tight">${escapeHtml(result.team_name)}</div>
+                        <div class="text-2xl font-black tracking-tighter">FIRST</div>
+                    </div>
+                `;
+            } else {
+                // Other places
+                div.className = 'bg-white p-4 border border-surface-container rounded-lg';
+                div.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <span class="text-[9px] font-black text-on-surface-variant">${(index + 1).toString().padStart(2, '0')}</span>
+                            <div class="text-sm font-bold tracking-tight text-on-surface">${escapeHtml(result.team_name)}</div>
+                        </div>
+                        <div class="text-sm font-black tracking-tight text-on-surface-variant">+${result.delay_ms.toFixed(2)}ms</div>
+                    </div>
+                `;
+            }
+            timelineList.appendChild(div);
+        });
+    } else {
+        timelineList.innerHTML = `
+            <div class="text-center py-12 text-on-surface-variant">
+                <div class="text-sm italic">No buzzes yet</div>
+            </div>
+        `;
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function sendCommand(type) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type }));
+    }
+}
+
+enableBtn.onclick = () => {
+    if (!enableBtn.disabled) sendCommand('enable');
+};
+disableBtn.onclick = () => {
+    if (!disableBtn.disabled) sendCommand('disable');
+};
+resetBtn.onclick = () => {
+    if (!resetBtn.disabled) sendCommand('reset');
+};
+
+connect();
+</script>
+</body></html>
