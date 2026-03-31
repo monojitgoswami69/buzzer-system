@@ -2,7 +2,7 @@
 <html class="light" lang="en"><head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>CHRONO-BUZZ | Client</title>
+<title>CHRONO-BUZZ | Client </title>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
@@ -85,12 +85,24 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         
         .buzzer-button {
-            width: 200px;
-            height: 200px;
+            width: 180px;
+            height: 180px;
             border-radius: 50%;
             transition: all 0.2s;
         }
         @media (min-width: 768px) {
+            .buzzer-button {
+                width: 200px;
+                height: 200px;
+            }
+        }
+        @media (min-width: 1024px) {
+            .buzzer-button {
+                width: 240px;
+                height: 240px;
+            }
+        }
+        @media (min-width: 1280px) {
             .buzzer-button {
                 width: 280px;
                 height: 280px;
@@ -128,60 +140,60 @@
 </div>
 
 <!-- Main Content Grid -->
-<main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+<main class="flex-1 flex flex-col md:flex-row overflow-hidden md:overflow-auto">
 <!-- Left Column: Connected Teams (Hidden on Mobile) -->
-<section class="hidden md:flex md:w-80 border-r border-surface-container flex-col bg-surface-container-lowest">
-<div class="p-8 border-b border-surface-container">
+<section class="hidden md:flex md:w-48 lg:w-64 xl:w-80 border-r border-surface-container flex-col bg-surface-container-lowest md:overflow-hidden">
+<div class="p-4 lg:p-6 xl:p-8 border-b border-surface-container flex-shrink-0">
 <h2 class="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant mb-4">Connected Teams</h2>
 <div class="flex items-baseline gap-2">
-<span id="teamCount" class="text-5xl font-black tracking-tighter">00</span>
-<span class="text-xs font-bold text-tertiary uppercase tracking-wider">Active</span>
+<span id="teamCount" class="text-3xl lg:text-4xl xl:text-5xl font-black tracking-tighter">00</span>
+<span class="text-[10px] lg:text-xs font-bold text-tertiary uppercase tracking-wider">Active</span>
 </div>
 </div>
 <div class="flex-1 overflow-y-auto custom-scrollbar">
 <div id="teamsList" class="py-2">
-<div class="px-8 py-12 text-center text-sm text-on-surface-variant italic">No teams connected</div>
+<div class="px-4 lg:px-6 xl:px-8 py-12 text-center text-sm text-on-surface-variant italic">No teams connected</div>
 </div>
 </div>
 </section>
 <!-- Center Column: Team Name & Buzzer -->
-<section class="flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-12 text-center md:border-r border-surface-container">
+<section class="flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-8 lg:p-12 text-center md:border-r border-surface-container md:overflow-y-auto">
 <div class="max-w-md w-full">
 <!-- Team Name Input -->
-<div class="mb-8">
-<label for="teamNameInput" class="block text-sm font-bold uppercase tracking-widest text-on-surface-variant mb-3">Team Name</label>
+<div class="mb-6 md:mb-8">
+<label for="teamNameInput" class="block text-xs md:text-sm font-bold uppercase tracking-widest text-on-surface-variant mb-3">Team Name</label>
 <input 
     type="text" 
     id="teamNameInput" 
     placeholder="Enter your team name" 
     maxlength="30"
-    class="w-full px-6 py-4 text-center text-lg font-bold border-2 border-surface-container rounded-xl focus:outline-none focus:border-primary transition-all"
+    class="w-full px-4 md:px-6 py-3 md:py-4 text-center text-base md:text-lg font-bold border-2 border-surface-container rounded-xl focus:outline-none focus:border-primary transition-all"
 />
 </div>
 
 <!-- Buzzer Status -->
-<div class="mb-8">
-<div id="buzzerStatusText" class="text-xl font-bold uppercase tracking-[0.2em] text-on-surface-variant">
+<div class="mb-6 md:mb-8">
+<div id="buzzerStatusText" class="text-lg md:text-xl font-bold uppercase tracking-[0.2em] text-on-surface-variant">
 Waiting...
 </div>
 </div>
 
 <!-- Buzzer Button -->
-<div class="flex justify-center mb-8">
-<button id="buzzerBtn" disabled class="buzzer-button bg-surface-container text-on-surface-variant flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-not-allowed">
+<div class="flex justify-center mb-6 md:mb-8">
+<button id="buzzerBtn" disabled class="buzzer-button bg-surface-container text-on-surface-variant flex items-center justify-center text-3xl md:text-4xl font-black tracking-[0.1em] cursor-not-allowed">
 BUZZ
 </button>
 </div>
 
 <!-- Hint -->
-<div class="text-xs text-on-surface-variant uppercase tracking-widest">
+<div class="text-[10px] md:text-xs text-on-surface-variant uppercase tracking-widest">
 Press spacebar or click to buzz
 </div>
 </div>
 </section>
-<!-- Right Column: Buzz Timeline (Bottom on Mobile) -->
-<section class="w-full md:w-80 flex flex-col bg-surface-container-low max-h-64 md:max-h-none">
-<div class="p-6 border-b border-surface-container flex justify-between items-center">
+<!-- Right Column: Buzz Timeline -->
+<section class="w-full md:w-48 lg:w-64 xl:w-80 flex flex-col bg-surface-container-low md:overflow-hidden">
+<div class="p-4 lg:p-6 border-b border-surface-container flex justify-between items-center flex-shrink-0">
 <div>
 <h2 class="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant">Buzz Timeline</h2>
 </div>
@@ -189,7 +201,7 @@ Press spacebar or click to buzz
                 --:--:--
             </div>
 </div>
-<div class="flex-1 overflow-y-auto p-6 space-y-3 custom-scrollbar">
+<div class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-3 custom-scrollbar">
 <div id="timelineList">
 <div class="text-center py-12 text-on-surface-variant">
 <div class="text-sm italic">No buzzes yet</div>

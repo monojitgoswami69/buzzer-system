@@ -2,6 +2,7 @@
 import asyncio
 import websockets
 import sys
+from aiohttp import web
 
 # Try to use uvloop if available and compatible
 try:
@@ -24,9 +25,14 @@ class BuzzerServer:
         self.manager = BuzzerManager()
         self.handler = WebSocketHandler(self.manager)
     
+    async def health_check(self, request):
+        """HTTP health check endpoint to prevent Render from sleeping"""
+        return web.Response(text='OK', status=200)
+    
     async def start(self):
-        """Start the WebSocket server"""
-        server = await websockets.serve(
+        """Start the WebSocket server and HTTP health check"""
+        # Start WebSocket server
+        ws_server = await websockets.serve(
             self.handler.handle_connection,
             self.host,
             self.port,
@@ -38,7 +44,17 @@ class BuzzerServer:
             origins=None  # Allow all origins (CORS)
         )
         
+        # Start HTTP server for health checks
+        app = web.Application()
+        app.router.add_get('/health', self.health_check)
+        app.router.add_get('/', self.health_check)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        http_server = web.TCPSite(runner, self.host, 8080)
+        await http_server.start()
+        
         print(f"🚀 Buzzer WebSocket server running on ws://{self.host}:{self.port}")
+        print(f"🏥 Health check endpoint running on http://{self.host}:8080/health")
         print(f"📊 Ready for connections!")
         print(f"⚡ Performance optimizations enabled")
         
