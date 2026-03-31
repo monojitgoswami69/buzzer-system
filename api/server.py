@@ -2,7 +2,8 @@
 import asyncio
 import websockets
 import sys
-from aiohttp import web
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 
 # Try to use uvloop if available and compatible
 try:
@@ -16,6 +17,25 @@ from .buzzer_manager import BuzzerManager
 from .websocket_handler import WebSocketHandler
 
 
+class HealthCheckHandler(BaseHTTPRequestHandler):
+    """Simple HTTP handler for health checks"""
+    
+    def do_GET(self):
+        """Handle GET requests"""
+        if self.path in ['/', '/health']:
+            self.send_response(200)
+            self.send_header('Content-type', 'text/plain')
+            self.end_headers()
+            self.wfile.write(b'OK')
+        else:
+            self.send_response(404)
+            self.end_headers()
+    
+    def log_message(self, format, *args):
+        """Suppress default logging"""
+        pass
+
+
 class BuzzerServer:
     """High-performance WebSocket server for buzzer system"""
     
@@ -25,14 +45,20 @@ class BuzzerServer:
         self.manager = BuzzerManager()
         self.handler = WebSocketHandler(self.manager)
     
-    async def health_check(self, request):
-        """HTTP health check endpoint to prevent Render from sleeping"""
-        return web.Response(text='OK', status=200)
+    def start_health_server(self):
+        """Start HTTP health check server in background thread"""
+        http_server = HTTPServer((self.host, 8080), HealthCheckHandler)
+        thread = Thread(target=http_server.serve_forever, daemon=True)
+        thread.start()
+        print(f"🏥 Health check endpoint running on http://{self.host}:8080/health")
     
     async def start(self):
-        """Start the WebSocket server and HTTP health check"""
+        """Start the WebSocket server"""
+        # Start HTTP health check server
+        self.start_health_server()
+        
         # Start WebSocket server
-        ws_server = await websockets.serve(
+        server = await websockets.serve(
             self.handler.handle_connection,
             self.host,
             self.port,
@@ -44,17 +70,7 @@ class BuzzerServer:
             origins=None  # Allow all origins (CORS)
         )
         
-        # Start HTTP server for health checks
-        app = web.Application()
-        app.router.add_get('/health', self.health_check)
-        app.router.add_get('/', self.health_check)
-        runner = web.AppRunner(app)
-        await runner.setup()
-        http_server = web.TCPSite(runner, self.host, 8080)
-        await http_server.start()
-        
-        print(f"🚀 Buzzer WebSocket server running on ws://{self.host}:{self.port}")
-        print(f"🏥 Health check endpoint running on http://{self.host}:8080/health")
+        print(f"� Buzzer WebSocket server running on ws://{self.host}:{self.port}")
         print(f"📊 Ready for connections!")
         print(f"⚡ Performance optimizations enabled")
         
