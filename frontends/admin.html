@@ -94,10 +94,20 @@
 </span>
 <span id="statusText" class="text-xl font-black uppercase tracking-[0.2em] text-yellow-700">Connecting...</span>
 </div>
+
+<!-- Mobile Team Count Banner -->
+<div class="md:hidden w-full bg-surface-container-low py-3 px-6 flex items-center justify-between border-b border-surface-container">
+<span class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Connected Teams</span>
+<div class="flex items-baseline gap-2">
+<span id="teamCountMobile" class="text-2xl font-black tracking-tighter">00</span>
+<span class="text-[10px] font-bold text-tertiary uppercase tracking-wider">Active</span>
+</div>
+</div>
+
 <!-- Main Content Grid -->
-<main class="flex-1 flex overflow-hidden">
-<!-- Left Column: Connected Teams -->
-<section class="w-80 border-r border-surface-container flex flex-col bg-surface-container-lowest">
+<main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+<!-- Left Column: Connected Teams (Hidden on Mobile) -->
+<section class="hidden md:flex md:w-80 border-r border-surface-container flex-col bg-surface-container-lowest">
 <div class="p-8 border-b border-surface-container">
 <h2 class="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant mb-4">Connected Teams</h2>
 <div class="flex items-baseline gap-2">
@@ -112,7 +122,7 @@
 </div>
 </section>
 <!-- Center Column: Primary Controls & Status -->
-<section class="flex-1 flex flex-col items-center justify-center bg-white p-12 text-center border-r border-surface-container">
+<section class="flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-12 text-center md:border-r border-surface-container">
 <div class="max-w-md w-full">
 <div class="mb-12">
 <div id="buzzerStatusText" class="text-xl font-bold uppercase tracking-[0.2em] text-on-surface-variant">
@@ -135,8 +145,8 @@ Buzzer Disabled
 </div>
 </div>
 </section>
-<!-- Right Column: Buzz Timeline -->
-<section class="w-80 flex flex-col bg-surface-container-low">
+<!-- Right Column: Buzz Timeline (Bottom on Mobile) -->
+<section class="w-full md:w-80 flex flex-col bg-surface-container-low max-h-64 md:max-h-none">
 <div class="p-6 border-b border-surface-container flex justify-between items-center">
 <div>
 <h2 class="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant">Buzz Timeline</h2>
@@ -154,11 +164,7 @@ Buzzer Disabled
 </div>
 </section>
 </main>
-<!-- Mobile Overlay -->
-<div class="md:hidden fixed inset-0 bg-white z-[100] flex flex-col items-center justify-center p-8 text-center">
-<div class="text-lg font-black tracking-tighter mb-4">CHRONO-BUZZ</div>
-<p class="text-sm text-on-surface-variant">Dashboard optimized for desktop displays.</p>
-</div>
+
 
 <script>
 // CONFIGURATION - Replace with your backend WebSocket URL
@@ -272,9 +278,10 @@ function connect() {
 }
 
 function updateUI(data) {
-    // Update team count
+    // Update team count (both desktop and mobile)
     const count = data.connected_clients || 0;
     teamCount.textContent = count.toString().padStart(2, '0');
+    document.getElementById('teamCountMobile').textContent = count.toString().padStart(2, '0');
     
     // Update buzzer status text and button states
     if (data.enabled) {
