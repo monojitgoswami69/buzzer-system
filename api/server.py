@@ -1,12 +1,15 @@
 """WebSocket server initialization and configuration"""
 import asyncio
 import websockets
+import sys
 
+# Try to use uvloop if available and compatible
 try:
     import uvloop
     asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
-except ImportError:
-    print("⚠️  uvloop not available, using default event loop")
+    print("✓ Using uvloop for enhanced performance")
+except (ImportError, AttributeError) as e:
+    print(f"⚠️  uvloop not available ({e}), using default event loop")
 
 from .buzzer_manager import BuzzerManager
 from .websocket_handler import WebSocketHandler
