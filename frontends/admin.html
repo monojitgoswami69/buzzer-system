@@ -167,14 +167,10 @@ Buzzer Disabled
 
 
 <script>
-// CONFIGURATION - Replace with your backend WebSocket URL
+// CONFIGURATION
 const WS_SERVER = 'wss://buzzer-hwwh.onrender.com';
 
 let ws;
-let reconnectAttempts = 0;
-let maxReconnectDelay = 5000;
-let pingInterval;
-
 const statusBanner = document.getElementById('statusBanner');
 const statusText = document.getElementById('statusText');
 const statusDot = document.getElementById('statusDot');
@@ -189,104 +185,72 @@ const disableBtn = document.getElementById('disableBtn');
 const resetBtn = document.getElementById('resetBtn');
 
 // Update clock
-function updateClock() {
+setInterval(() => {
     const now = new Date();
     currentTime.textContent = now.toLocaleTimeString('en-US', { hour12: false });
-}
-setInterval(updateClock, 1000);
-updateClock();
+}, 1000);
 
-function startPingInterval() {
-    if (pingInterval) clearInterval(pingInterval);
-    pingInterval = setInterval(() => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-            try {
-                ws.send(JSON.stringify({ type: 'ping' }));
-            } catch (e) {
-                console.log('Ping failed:', e);
-            }
+function setStatus(status) {
+    const configs = {
+        connecting: {
+            bg: 'bg-yellow-50',
+            text: 'text-yellow-700',
+            dot: 'bg-yellow-600',
+            label: 'Connecting...'
+        },
+        connected: {
+            bg: 'bg-green-50',
+            text: 'text-green-700',
+            dot: 'bg-green-600',
+            label: 'Connected'
+        },
+        disconnected: {
+            bg: 'bg-red-50',
+            text: 'text-red-700',
+            dot: 'bg-red-600',
+            label: 'Disconnected'
         }
-    }, 15000); // Ping every 15 seconds
-}
-
-function stopPingInterval() {
-    if (pingInterval) {
-        clearInterval(pingInterval);
-        pingInterval = null;
-    }
+    };
+    
+    const config = configs[status];
+    statusBanner.className = `w-full ${config.bg} py-3 flex items-center justify-center gap-3`;
+    statusText.className = `text-xl font-black uppercase tracking-[0.2em] ${config.text}`;
+    statusText.textContent = config.label;
+    statusDot.className = `relative inline-flex rounded-full h-3 w-3 ${config.dot}`;
+    statusPing.className = `animate-ping absolute inline-flex h-full w-full rounded-full ${config.dot} opacity-75`;
 }
 
 function connect() {
-    if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
-        return; // Already connecting or connected
-    }
-
-    statusBanner.className = 'w-full bg-yellow-50 py-3 flex items-center justify-center gap-3';
-    statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-yellow-700';
-    statusText.textContent = 'Connecting...';
-    statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-yellow-600';
-    statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-600 opacity-75';
-
+    setStatus('connecting');
     ws = new WebSocket(WS_SERVER);
-
+    
     ws.onopen = () => {
-        reconnectAttempts = 0;
-        statusBanner.className = 'w-full bg-green-50 py-3 flex items-center justify-center gap-3';
-        statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-green-700';
-        statusText.textContent = 'Connected';
-        statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-green-600';
-        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75';
-        
-        ws.send(JSON.stringify({ type: 'register', client_type: 'admin' }));
-        startPingInterval();
+        setStatus('connected');
+        ws.send(JSON.stringify({ type: 'register_admin' }));
     };
-
+    
     ws.onmessage = async (event) => {
-        let text = event.data;
-        if (event.data instanceof Blob) {
-            text = await event.data.text();
-        }
-        const data = JSON.parse(text);
-        
-        if (data.type === 'pong') {
-            // Keep-alive response
-            return;
-        }
-        
-        if (data.type === 'admin_state' || data.type === 'buzz_update') {
+        const data = JSON.parse(event.data);
+        if (data.type === 'current_state') {
             updateUI(data);
         }
     };
-
+    
     ws.onclose = () => {
-        stopPingInterval();
-        statusBanner.className = 'w-full bg-red-50 py-3 flex items-center justify-center gap-3';
-        statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-red-700';
-        statusText.textContent = 'Disconnected';
-        statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-red-600';
-        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-75';
-        
-        // Exponential backoff reconnection
-        reconnectAttempts++;
-        const delay = Math.min(1000 * Math.pow(1.5, reconnectAttempts), maxReconnectDelay);
-        setTimeout(connect, delay);
-    };
-
-    ws.onerror = (error) => {
-        console.log('WebSocket error:', error);
+        setStatus('disconnected');
+        setTimeout(connect, 2000);
     };
 }
 
 function updateUI(data) {
-    // Update team count (both desktop and mobile)
+    // Update team count
     const count = data.connected_clients || 0;
     teamCount.textContent = count.toString().padStart(2, '0');
     document.getElementById('teamCountMobile').textContent = count.toString().padStart(2, '0');
     
-    // Update buzzer status text and button states
+    // Update buzzer status and buttons
     if (data.enabled) {
         buzzerStatusText.innerHTML = '<span class="text-tertiary">Buzzer Enabled</span>';
-        // Enable button greyed out, disable active, reset disabled
         enableBtn.className = 'w-full h-28 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
         enableBtn.disabled = true;
         disableBtn.className = 'w-full h-28 bg-error text-on-error flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
@@ -295,7 +259,6 @@ function updateUI(data) {
         resetBtn.disabled = true;
     } else {
         buzzerStatusText.innerHTML = '<span class="text-on-surface-variant">Buzzer Disabled</span>';
-        // Disable button greyed out, enable active, reset active
         enableBtn.className = 'w-full h-28 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
         enableBtn.disabled = false;
         disableBtn.className = 'w-full h-28 bg-error text-on-error flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
@@ -306,62 +269,50 @@ function updateUI(data) {
     
     // Update teams list
     if (data.clients_list && data.clients_list.length > 0) {
-        teamsList.innerHTML = '';
-        data.clients_list.forEach((client, index) => {
-            const a = document.createElement('a');
-            a.className = `px-8 py-3 flex items-center justify-between group hover:bg-surface-container-low ${index === 0 ? 'bg-primary/5 border-l-4 border-primary' : 'border-l-4 border-transparent'}`;
-            a.href = '#';
-            a.innerHTML = `
+        teamsList.innerHTML = data.clients_list.map((client, index) => `
+            <a href="#" class="px-8 py-3 flex items-center justify-between group hover:bg-surface-container-low ${index === 0 ? 'bg-primary/5 border-l-4 border-primary' : 'border-l-4 border-transparent'}">
                 <div class="flex items-center gap-3">
                     <span class="material-symbols-outlined ${index === 0 ? 'text-primary' : 'text-on-surface-variant group-hover:text-on-surface'} text-xl">group</span>
                     <span class="font-bold text-sm tracking-tight ${index === 0 ? '' : 'text-on-surface-variant group-hover:text-on-surface'}">${escapeHtml(client.team_name)}</span>
                 </div>
                 <span class="h-1.5 w-1.5 bg-tertiary rounded-full"></span>
-            `;
-            teamsList.appendChild(a);
-        });
+            </a>
+        `).join('');
     } else {
         teamsList.innerHTML = '<div class="px-8 py-12 text-center text-sm text-on-surface-variant italic">No teams connected</div>';
     }
     
     // Update timeline
     if (data.buzz_results && data.buzz_results.length > 0) {
-        timelineList.innerHTML = '';
-        data.buzz_results.forEach((result, index) => {
-            const div = document.createElement('div');
+        timelineList.innerHTML = data.buzz_results.map((result, index) => {
             if (index === 0) {
-                // First place
-                div.className = 'bg-primary p-4 text-on-primary rounded-lg shadow-md';
-                div.innerHTML = `
-                    <div class="flex justify-between items-start mb-2">
-                        <span class="text-[9px] font-black uppercase tracking-[0.1em] opacity-80">Rank 01</span>
-                    </div>
-                    <div class="flex justify-between items-end">
-                        <div class="text-lg font-black tracking-tight">${escapeHtml(result.team_name)}</div>
-                        <div class="text-2xl font-black tracking-tighter">FIRST</div>
+                return `
+                    <div class="bg-primary p-4 text-on-primary rounded-lg shadow-md">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-[9px] font-black uppercase tracking-[0.1em] opacity-80">Rank 01</span>
+                        </div>
+                        <div class="flex justify-between items-end">
+                            <div class="text-lg font-black tracking-tight">${escapeHtml(result.team_name)}</div>
+                            <div class="text-2xl font-black tracking-tighter">FIRST</div>
+                        </div>
                     </div>
                 `;
             } else {
-                // Other places
-                div.className = 'bg-white p-4 border border-surface-container rounded-lg';
-                div.innerHTML = `
-                    <div class="flex justify-between items-center">
-                        <div class="flex items-center gap-3">
-                            <span class="text-[9px] font-black text-on-surface-variant">${(index + 1).toString().padStart(2, '0')}</span>
-                            <div class="text-sm font-bold tracking-tight text-on-surface">${escapeHtml(result.team_name)}</div>
+                return `
+                    <div class="bg-white p-4 border border-surface-container rounded-lg">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <span class="text-[9px] font-black text-on-surface-variant">${(index + 1).toString().padStart(2, '0')}</span>
+                                <div class="text-sm font-bold tracking-tight text-on-surface">${escapeHtml(result.team_name)}</div>
+                            </div>
+                            <div class="text-sm font-black tracking-tight text-on-surface-variant">+${result.delay_ms.toFixed(2)}ms</div>
                         </div>
-                        <div class="text-sm font-black tracking-tight text-on-surface-variant">+${result.delay_ms.toFixed(2)}ms</div>
                     </div>
                 `;
             }
-            timelineList.appendChild(div);
-        });
+        }).join('');
     } else {
-        timelineList.innerHTML = `
-            <div class="text-center py-12 text-on-surface-variant">
-                <div class="text-sm italic">No buzzes yet</div>
-            </div>
-        `;
+        timelineList.innerHTML = '<div class="text-center py-12 text-on-surface-variant"><div class="text-sm italic">No buzzes yet</div></div>';
     }
 }
 
@@ -371,21 +322,15 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-function sendCommand(type) {
+function send(type) {
     if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type }));
     }
 }
 
-enableBtn.onclick = () => {
-    if (!enableBtn.disabled) sendCommand('enable');
-};
-disableBtn.onclick = () => {
-    if (!disableBtn.disabled) sendCommand('disable');
-};
-resetBtn.onclick = () => {
-    if (!resetBtn.disabled) sendCommand('reset');
-};
+enableBtn.onclick = () => !enableBtn.disabled && send('enable_buzzer');
+disableBtn.onclick = () => !disableBtn.disabled && send('disable_buzzer');
+resetBtn.onclick = () => !resetBtn.disabled && send('reset_buzzer');
 
 connect();
 </script>

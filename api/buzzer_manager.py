@@ -21,17 +21,18 @@ class BuzzerManager:
         self.message_handler = MessageHandler(self)
         
     def register_client(self, websocket, client_type: str, client_id: str = None, team_name: str = None):
-        """Register a new client or admin connection"""
-        if client_type == "admin":
-            self.admins.add(websocket)
-        else:
-            self.clients.add(websocket)
-            client_info = ClientInfo(
-                client_id=client_id or f"user_{len(self.clients)}",
-                team_name=team_name or "Anonymous",
-                connected_at=time.time()
-            )
-            self.client_info[websocket] = client_info
+        """Register a new client connection"""
+        self.clients.add(websocket)
+        client_info = ClientInfo(
+            client_id=client_id or f"user_{len(self.clients)}",
+            team_name=team_name or "Anonymous",
+            connected_at=time.time()
+        )
+        self.client_info[websocket] = client_info
+    
+    def register_admin(self, websocket):
+        """Register a new admin connection"""
+        self.admins.add(websocket)
     
     def unregister(self, websocket):
         """Remove a client or admin connection"""
@@ -84,22 +85,22 @@ class BuzzerManager:
         
         self.buzz_results.append(buzz_entry.to_dict())
         
-        # Broadcast updated results to all (buzzer stays enabled)
-        await self.message_handler.broadcast_buzz_update()
+        # Broadcast current state to all (buzzer stays enabled)
+        await self.message_handler.broadcast_current_state()
     
     async def enable_buzzer(self):
         """Enable the buzzer"""
         self.buzzer_enabled = True
-        await self.message_handler.broadcast_state()
+        await self.message_handler.broadcast_current_state()
     
     async def disable_buzzer(self):
         """Disable the buzzer"""
         self.buzzer_enabled = False
-        await self.message_handler.broadcast_state()
+        await self.message_handler.broadcast_current_state()
     
     async def reset_system(self):
         """Reset system to initial state (disabled, no buzzes)"""
         self.buzz_results = []
         self.first_buzz_time = None
         self.buzzer_enabled = False
-        await self.message_handler.broadcast_state()
+        await self.message_handler.broadcast_current_state()
