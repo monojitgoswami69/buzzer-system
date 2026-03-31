@@ -48,6 +48,13 @@ class WebSocketHandler:
                 
                 elif msg_type == "reset" and websocket in self.manager.admins:
                     await self.manager.reset_system()
+                
+                elif msg_type == "ping":
+                    # Respond to ping with pong
+                    try:
+                        await websocket.send(orjson.dumps({"type": "pong"}).decode('utf-8'))
+                    except:
+                        pass
         
         except websockets.exceptions.ConnectionClosed:
             pass
@@ -55,3 +62,6 @@ class WebSocketHandler:
             print(f"Error handling connection: {e}")
         finally:
             self.manager.unregister(websocket)
+            # Notify remaining clients of disconnection
+            if client_type == "client":
+                await self.manager.message_handler.broadcast_state()

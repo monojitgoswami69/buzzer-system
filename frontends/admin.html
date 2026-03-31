@@ -165,6 +165,10 @@ Buzzer Disabled
 const WS_SERVER = 'wss://buzzer-hwwh.onrender.com';
 
 let ws;
+let reconnectAttempts = 0;
+let maxReconnectDelay = 5000;
+let pingInterval;
+
 const statusBanner = document.getElementById('statusBanner');
 const statusText = document.getElementById('statusText');
 const statusDot = document.getElementById('statusDot');
@@ -186,10 +190,41 @@ function updateClock() {
 setInterval(updateClock, 1000);
 updateClock();
 
+function startPingInterval() {
+    if (pingInterval) clearInterval(pingInterval);
+    pingInterval = setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            try {
+                ws.send(JSON.stringify({ type: 'ping' }));
+            } catch (e) {
+                console.log('Ping failed:', e);
+            }
+        }
+    }, 15000); // Ping every 15 seconds
+}
+
+function stopPingInterval() {
+    if (pingInterval) {
+        clearInterval(pingInterval);
+        pingInterval = null;
+    }
+}
+
 function connect() {
+    if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
+        return; // Already connecting or connected
+    }
+
+    statusBanner.className = 'w-full bg-yellow-50 py-3 flex items-center justify-center gap-3';
+    statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-yellow-700';
+    statusText.textContent = 'Connecting...';
+    statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-yellow-600';
+    statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-600 opacity-75';
+
     ws = new WebSocket(WS_SERVER);
 
     ws.onopen = () => {
+        reconnectAttempts = 0;
         statusBanner.className = 'w-full bg-green-50 py-3 flex items-center justify-center gap-3';
         statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-green-700';
         statusText.textContent = 'Connected';
@@ -197,6 +232,7 @@ function connect() {
         statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75';
         
         ws.send(JSON.stringify({ type: 'register', client_type: 'admin' }));
+        startPingInterval();
     };
 
     ws.onmessage = async (event) => {
@@ -206,22 +242,32 @@ function connect() {
         }
         const data = JSON.parse(text);
         
+        if (data.type === 'pong') {
+            // Keep-alive response
+            return;
+        }
+        
         if (data.type === 'admin_state' || data.type === 'buzz_update') {
             updateUI(data);
         }
     };
 
     ws.onclose = () => {
+        stopPingInterval();
         statusBanner.className = 'w-full bg-red-50 py-3 flex items-center justify-center gap-3';
         statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-red-700';
         statusText.textContent = 'Disconnected';
         statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-red-600';
         statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-75';
-        setTimeout(connect, 2000);
+        
+        // Exponential backoff reconnection
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(1.5, reconnectAttempts), maxReconnectDelay);
+        setTimeout(connect, delay);
     };
 
-    ws.onerror = () => {
-        ws.close();
+    ws.onerror = (error) => {
+        console.log('WebSocket error:', error);
     };
 }
 
@@ -231,25 +277,23 @@ function updateUI(data) {
     teamCount.textContent = count.toString().padStart(2, '0');
     
     // Update buzzer status text and button states
-    const hasResults = data.buzz_results && data.buzz_results.length > 0;
-    
     if (data.enabled) {
         buzzerStatusText.innerHTML = '<span class="text-tertiary">Buzzer Enabled</span>';
         // Enable button greyed out, disable active, reset disabled
-        enableBtn.className = 'w-full py-12 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
+        enableBtn.className = 'w-full h-28 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
         enableBtn.disabled = true;
-        disableBtn.className = 'w-full py-12 bg-error text-on-error flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
+        disableBtn.className = 'w-full h-28 bg-error text-on-error flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
         disableBtn.disabled = false;
-        resetBtn.className = 'w-full py-6 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl opacity-50 cursor-not-allowed';
+        resetBtn.className = 'w-full h-28 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl opacity-50 cursor-not-allowed';
         resetBtn.disabled = true;
     } else {
         buzzerStatusText.innerHTML = '<span class="text-on-surface-variant">Buzzer Disabled</span>';
         // Disable button greyed out, enable active, reset active
-        enableBtn.className = 'w-full py-12 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
+        enableBtn.className = 'w-full h-28 bg-tertiary text-on-tertiary flex flex-col items-center justify-center rounded-xl hover:opacity-95 transition-all active:scale-[0.98] shadow-sm';
         enableBtn.disabled = false;
-        disableBtn.className = 'w-full py-12 bg-error text-on-error flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
+        disableBtn.className = 'w-full h-28 bg-error text-on-error flex flex-col items-center justify-center rounded-xl shadow-sm opacity-50 cursor-not-allowed';
         disableBtn.disabled = true;
-        resetBtn.className = 'w-full py-6 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl hover:bg-surface-container-highest transition-all active:scale-[0.98]';
+        resetBtn.className = 'w-full h-28 bg-surface-container-high border border-outline-variant text-on-surface flex flex-col items-center justify-center rounded-xl hover:bg-surface-container-highest transition-all active:scale-[0.98]';
         resetBtn.disabled = false;
     }
     

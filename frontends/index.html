@@ -195,6 +195,9 @@ const WS_SERVER = 'wss://buzzer-hwwh.onrender.com';
 let ws;
 let clientId = 'user_' + Math.random().toString(36).substr(2, 9);
 let hasPressed = false;
+let reconnectAttempts = 0;
+let maxReconnectDelay = 5000;
+let pingInterval;
 
 const statusBanner = document.getElementById('statusBanner');
 const statusText = document.getElementById('statusText');
@@ -216,10 +219,41 @@ function updateClock() {
 setInterval(updateClock, 1000);
 updateClock();
 
+function startPingInterval() {
+    if (pingInterval) clearInterval(pingInterval);
+    pingInterval = setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            try {
+                ws.send(JSON.stringify({ type: 'ping' }));
+            } catch (e) {
+                console.log('Ping failed:', e);
+            }
+        }
+    }, 15000); // Ping every 15 seconds
+}
+
+function stopPingInterval() {
+    if (pingInterval) {
+        clearInterval(pingInterval);
+        pingInterval = null;
+    }
+}
+
 function connect() {
+    if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
+        return; // Already connecting or connected
+    }
+
+    statusBanner.className = 'w-full bg-yellow-50 py-3 flex items-center justify-center gap-3';
+    statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-yellow-700';
+    statusText.textContent = 'Connecting...';
+    statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-yellow-600';
+    statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-600 opacity-75';
+
     ws = new WebSocket(WS_SERVER);
 
     ws.onopen = () => {
+        reconnectAttempts = 0;
         statusBanner.className = 'w-full bg-green-50 py-3 flex items-center justify-center gap-3';
         statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-green-700';
         statusText.textContent = 'Connected';
@@ -227,6 +261,7 @@ function connect() {
         statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75';
         
         registerClient();
+        startPingInterval();
     };
 
     ws.onmessage = async (event) => {
@@ -236,22 +271,32 @@ function connect() {
         }
         const data = JSON.parse(text);
         
+        if (data.type === 'pong') {
+            // Keep-alive response
+            return;
+        }
+        
         if (data.type === 'state' || data.type === 'buzz_update') {
             updateUI(data);
         }
     };
 
     ws.onclose = () => {
+        stopPingInterval();
         statusBanner.className = 'w-full bg-red-50 py-3 flex items-center justify-center gap-3';
         statusText.className = 'text-xl font-black uppercase tracking-[0.2em] text-red-700';
         statusText.textContent = 'Disconnected';
         statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-red-600';
         statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-75';
-        setTimeout(connect, 2000);
+        
+        // Exponential backoff reconnection
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(1.5, reconnectAttempts), maxReconnectDelay);
+        setTimeout(connect, delay);
     };
 
-    ws.onerror = () => {
-        ws.close();
+    ws.onerror = (error) => {
+        console.log('WebSocket error:', error);
     };
 }
 
@@ -273,18 +318,22 @@ function updateUI(data) {
     teamCount.textContent = count.toString().padStart(2, '0');
     
     // Update buzzer status and button
-    const hasResults = data.buzz_results && data.buzz_results.length > 0;
-    
-    if (hasResults) {
-        buzzerStatusText.innerHTML = '<span class="text-on-surface-variant">Results Available</span>';
-        buzzerBtn.disabled = true;
-        buzzerBtn.className = 'buzzer-button bg-surface-container text-on-surface-variant flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-not-allowed';
-        hasPressed = false;
-    } else if (data.enabled) {
+    if (data.enabled) {
         buzzerStatusText.innerHTML = '<span class="text-tertiary">Buzzer Active</span>';
-        buzzerBtn.disabled = false;
-        buzzerBtn.className = 'buzzer-button bg-tertiary text-on-tertiary flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-pointer hover:opacity-95 buzzer-enabled';
-        hasPressed = false;
+        
+        // Check if this client already buzzed
+        const myBuzz = data.buzz_results?.find(b => b.client_id === clientId);
+        if (myBuzz) {
+            // Already buzzed - disable button
+            buzzerBtn.disabled = true;
+            buzzerBtn.className = 'buzzer-button bg-primary text-on-primary flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-not-allowed';
+            hasPressed = true;
+        } else {
+            // Can still buzz
+            buzzerBtn.disabled = false;
+            buzzerBtn.className = 'buzzer-button bg-tertiary text-on-tertiary flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-pointer hover:opacity-95 buzzer-enabled';
+            hasPressed = false;
+        }
     } else {
         buzzerStatusText.innerHTML = '<span class="text-on-surface-variant">Waiting...</span>';
         buzzerBtn.disabled = true;

@@ -68,12 +68,10 @@ class BuzzerManager:
         
         timestamp = time.time()
         
-        # First buzz sets the baseline and disables buzzer
+        # First buzz sets the baseline
         if self.first_buzz_time is None:
             self.first_buzz_time = timestamp
             delay_ms = 0.0
-            # Disable buzzer immediately after first buzz
-            self.buzzer_enabled = False
         else:
             delay_ms = (timestamp - self.first_buzz_time) * 1000  # Convert to ms
         
@@ -86,14 +84,13 @@ class BuzzerManager:
         
         self.buzz_results.append(buzz_entry.to_dict())
         
-        # Broadcast updated results to all
+        # Broadcast updated results to all (buzzer stays enabled)
         await self.message_handler.broadcast_buzz_update()
     
     async def enable_buzzer(self):
         """Enable the buzzer"""
-        if len(self.buzz_results) == 0:  # Only enable if no buzzes yet
-            self.buzzer_enabled = True
-            await self.message_handler.broadcast_state()
+        self.buzzer_enabled = True
+        await self.message_handler.broadcast_state()
     
     async def disable_buzzer(self):
         """Disable the buzzer"""
