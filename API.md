@@ -148,8 +148,10 @@ Press the buzzer (only works when buzzer is enabled).
 **Fields:**
 - `type` (string, required): Must be `"buzz"`
 - `challenge` (string, required): Unique challenge token received from server when buzzer was enabled
-- `enabled_at` (number, required): Unix timestamp in seconds (use `Date.now() / 1000`) when enable message was received
+- `enabled_at` (number, required): Server's `enable_timestamp` value (received in `current_state` message)
 - `buzzed_at` (number, required): Unix timestamp in seconds (use `Date.now() / 1000`) when buzz button was pressed
+
+**Important:** Use the server's `enable_timestamp` from the `current_state` message as `enabled_at`, NOT the time when you received the message. This ensures fair play for all clients regardless of when they connect.
 
 **Requirements:**
 - Buzzer must be enabled
@@ -450,12 +452,21 @@ ws.onerror = (error) => {
 - Slow networks don't affect ranking (only reaction time matters)
 
 **How it works:**
-1. Client receives enable message and logs timestamp (`enabled_at`)
-2. Client presses buzz and logs timestamp (`buzzed_at`)
-3. Client sends both timestamps to server
-4. Server calculates reaction time: `(buzzed_at - enabled_at) * 1000` ms
-5. Server ranks by reaction time (fastest reaction wins)
-6. Timeline displays raw reaction time for each team
+1. Admin enables buzzer → server records `enable_timestamp`
+2. Server broadcasts to all clients with `enable_timestamp` and unique `challenge`
+3. Client receives message and stores server's `enable_timestamp` (not client receive time!)
+4. Client presses buzz and logs `buzzed_at` timestamp
+5. Client sends: `challenge`, `enabled_at` (server's timestamp), `buzzed_at` (client's timestamp)
+6. Server calculates reaction time: `(buzzed_at - enabled_at) * 1000` ms
+7. Server ranks by reaction time (fastest reaction wins)
+8. Timeline displays raw reaction time for each team
+
+**Why use server's enable_timestamp:**
+- Ensures all clients use the same reference point
+- Prevents late-joining clients from having unfair advantage
+- Client A1 connects at T=0, buzzes at T=2s → 2000ms reaction
+- Client A2 connects at T=2s, buzzes at T=2.1s → 2100ms reaction (not 100ms!)
+- Both use server's T=0 as reference, so A1 wins fairly
 
 **Example:**
 - Team A: 500ms network delay, 150ms reaction → Shows "150.00ms"

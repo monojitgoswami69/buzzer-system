@@ -80,6 +80,9 @@ class BuzzerManager:
             print(f"❌ CHEAT DETECTED: Missing timestamps from {client_info.team_name}")
             return
         
+        # Debug logging
+        print(f"🔍 DEBUG {client_info.team_name}: enabled_at={enabled_at:.3f}, buzzed_at={buzzed_at:.3f}, server_enable={self.enable_timestamp:.3f}")
+        
         # enabled_at cannot be earlier than when server enabled buzzer (with 1 second tolerance for clock skew)
         if self.enable_timestamp and enabled_at < self.enable_timestamp - 1.0:
             print(f"❌ CHEAT DETECTED: Impossible enabled_at from {client_info.team_name} (enabled_at: {enabled_at}, server: {self.enable_timestamp})")

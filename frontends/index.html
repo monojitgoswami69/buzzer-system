@@ -282,14 +282,20 @@ function connect() {
     ws.onmessage = async (event) => {
         const data = JSON.parse(event.data);
         if (data.type === 'current_state') {
-            // Store challenge and timestamp when buzzer is enabled
-            if (data.enabled && data.challenge) {
+            // Store challenge and use SERVER'S enable timestamp as reference
+            if (data.enabled && data.challenge && data.enable_timestamp) {
+                // Only set enabledAt if we don't have one yet (first time receiving enable)
+                if (enabledAt === null) {
+                    enabledAt = data.enable_timestamp; // Use server's enable time
+                    console.log('🎯 Stored enabledAt:', enabledAt);
+                }
+                // Always update challenge (it's unique per client)
                 currentChallenge = data.challenge;
-                enabledAt = Date.now() / 1000; // Unix timestamp in seconds
             } else if (!data.enabled) {
                 // Clear challenge when buzzer is disabled
                 currentChallenge = null;
                 enabledAt = null;
+                console.log('🔄 Reset enabledAt');
             }
             updateUI(data);
         }
@@ -400,6 +406,13 @@ function buzz() {
         hasPressed = true;
         
         const buzzedAt = Date.now() / 1000; // Unix timestamp in seconds
+        
+        // Debug logging
+        console.log('🔍 BUZZ DEBUG:', {
+            enabledAt: enabledAt,
+            buzzedAt: buzzedAt,
+            reactionTime: ((buzzedAt - enabledAt) * 1000).toFixed(2) + 'ms'
+        });
         
         // Update UI immediately
         buzzerStatusText.innerHTML = '<span class="text-primary">Buzzed!</span>';
