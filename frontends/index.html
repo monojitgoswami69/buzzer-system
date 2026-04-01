@@ -219,6 +219,8 @@ const WS_SERVER = 'wss://buzzer-hwwh.onrender.com';
 let ws;
 let clientId = 'user_' + Math.random().toString(36).substr(2, 9);
 let hasPressed = false;
+let currentChallenge = null;
+let enabledAt = null;
 
 const statusBanner = document.getElementById('statusBanner');
 const statusText = document.getElementById('statusText');
@@ -280,6 +282,15 @@ function connect() {
     ws.onmessage = async (event) => {
         const data = JSON.parse(event.data);
         if (data.type === 'current_state') {
+            // Store challenge and timestamp when buzzer is enabled
+            if (data.enabled && data.challenge) {
+                currentChallenge = data.challenge;
+                enabledAt = performance.now() / 1000; // Convert to seconds
+            } else if (!data.enabled) {
+                // Clear challenge when buzzer is disabled
+                currentChallenge = null;
+                enabledAt = null;
+            }
             updateUI(data);
         }
     };
@@ -385,10 +396,18 @@ function escapeHtml(text) {
 }
 
 function buzz() {
-    if (!hasPressed && ws && ws.readyState === WebSocket.OPEN && !buzzerBtn.disabled) {
+    if (!hasPressed && ws && ws.readyState === WebSocket.OPEN && !buzzerBtn.disabled && currentChallenge) {
         hasPressed = true;
         buzzerBtn.className = 'buzzer-button bg-primary text-on-primary flex items-center justify-center text-4xl font-black tracking-[0.1em]';
-        ws.send(JSON.stringify({ type: 'buzz' }));
+        
+        const buzzedAt = performance.now() / 1000; // Convert to seconds
+        
+        ws.send(JSON.stringify({ 
+            type: 'buzz',
+            challenge: currentChallenge,
+            enabled_at: enabledAt,
+            buzzed_at: buzzedAt
+        }));
     }
 }
 

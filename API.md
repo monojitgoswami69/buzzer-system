@@ -22,7 +22,45 @@ All messages are JSON-encoded strings with a `type` field indicating the message
 
 ## Client → Server Messages
 
-### 1. Register Client
+### 1. Admin Login
+
+Authenticate as an admin to receive a JWT token.
+
+**Payload:**
+```json
+{
+  "type": "admin_login",
+  "username": "admin",
+  "password": "your-password"
+}
+```
+
+**Fields:**
+- `type` (string, required): Must be `"admin_login"`
+- `username` (string, required): Admin username (from .env)
+- `password` (string, required): Admin password (from .env)
+
+**Response (Success):**
+```json
+{
+  "type": "login_success",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Response (Failure):**
+```json
+{
+  "type": "login_failed",
+  "message": "Invalid credentials"
+}
+```
+
+**Token Expiration:** 24 hours
+
+---
+
+### 2. Register Client
 
 Register as a client (participant).
 
@@ -45,7 +83,7 @@ Register as a client (participant).
 
 ---
 
-### 2. Register Admin
+### 2. Register Client
 
 Register as an admin to control the buzzer system.
 
@@ -64,90 +102,145 @@ Register as an admin to control the buzzer system.
 
 ---
 
-### 3. Buzz
+### 3. Register Admin
+
+Register as an admin to control the buzzer system (requires JWT token).
+
+**Payload:**
+```json
+{
+  "type": "register_admin",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Fields:**
+- `type` (string, required): Must be `"register_admin"`
+- `token` (string, required): JWT token received from `admin_login`
+
+**Response (Success):**
+- Server sends `current_state` message
+
+**Response (Failure):**
+```json
+{
+  "type": "auth_failed",
+  "message": "Invalid or expired token"
+}
+```
+
+---
+
+### 4. Buzz
 
 Press the buzzer (only works when buzzer is enabled).
 
 **Payload:**
 ```json
 {
-  "type": "buzz"
+  "type": "buzz",
+  "challenge": "a1b2c3d4e5f6...",
+  "enabled_at": 1234567890.123,
+  "buzzed_at": 1234567890.456
 }
 ```
 
 **Fields:**
 - `type` (string, required): Must be `"buzz"`
+- `challenge` (string, required): Unique challenge token received from server when buzzer was enabled
+- `enabled_at` (number, required): Client-side timestamp (in seconds) when enable message was received
+- `buzzed_at` (number, required): Client-side timestamp (in seconds) when buzz button was pressed
 
 **Requirements:**
 - Buzzer must be enabled
 - Client must be registered
 - Client can only buzz once per round
+- Challenge must match the unique token sent to this specific client
+- `enabled_at` cannot be earlier than server enable time (100ms tolerance)
+- `buzzed_at` cannot be earlier than `enabled_at`
+- Reaction time (`buzzed_at - enabled_at`) must be ≥80ms (human minimum)
+
+**Anti-Cheat Validation:**
+- Each client receives a unique 64-character challenge token
+- Challenge is regenerated every time buzzer is enabled
+- Server validates challenge matches the one sent to that specific client
+- Server validates timestamps are realistic and sequential
+- Invalid buzzes are silently rejected and logged server-side
 
 **Response:**
 - All clients and admins receive `current_state` message with updated results
 
 ---
 
-### 4. Enable Buzzer (Admin Only)
+### 5. Enable Buzzer (Admin Only)
 
-Enable the buzzer to allow clients to press.
+Enable the buzzer to allow clients to press (requires JWT token).
 
 **Payload:**
 ```json
 {
-  "type": "enable_buzzer"
+  "type": "enable_buzzer",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 }
 ```
 
 **Fields:**
 - `type` (string, required): Must be `"enable_buzzer"`
+- `token` (string, required): JWT token for authentication
 
 **Requirements:**
-- Must be sent from an admin connection
+- Must be sent from an authenticated admin connection
+- Token must be valid and not expired
 
 **Response:**
 - All clients and admins receive `current_state` message with `enabled: true`
 
 ---
 
-### 5. Disable Buzzer (Admin Only)
+### 6. Disable Buzzer (Admin Only)
 
-Disable the buzzer to prevent clients from pressing.
+Disable the buzzer to prevent clients from pressing (requires JWT token).
 
 **Payload:**
 ```json
 {
-  "type": "disable_buzzer"
+  "type": "disable_buzzer",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 }
 ```
 
 **Fields:**
 - `type` (string, required): Must be `"disable_buzzer"`
+- `token` (string, required): JWT token for authentication
 
 **Requirements:**
-- Must be sent from an admin connection
+- Must be sent from an authenticated admin connection
+- Token must be valid and not expired
 
 **Response:**
 - All clients and admins receive `current_state` message with `enabled: false`
 
 ---
 
-### 6. Reset Buzzer (Admin Only)
+### 7. Reset Buzzer (Admin Only)
 
-Reset the buzzer system (clears all buzzes and disables buzzer).
+Reset the buzzer system - clears all buzzes and disables buzzer (requires JWT token).
 
 **Payload:**
 ```json
 {
-  "type": "reset_buzzer"
+  "type": "reset_buzzer",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 }
 ```
 
 **Fields:**
 - `type` (string, required): Must be `"reset_buzzer"`
+- `token` (string, required): JWT token for authentication
 
 **Requirements:**
-- Must be sent from an admin connection
+- Must be sent from an authenticated admin connection
+- Token must be valid and not expired
 
 **Response:**
 - All clients and admins receive `current_state` message with empty `buzz_results` and `enabled: false`
@@ -197,7 +290,9 @@ The ONLY message type sent from server to clients/admins. Sent whenever:
       "team_name": "Team Beta",
       "connected_at": 1735689510.0
     }
-  ]
+  ],
+  "challenge": "a1b2c3d4e5f6789...",
+  "enable_timestamp": 1735689600.000
 }
 ```
 
@@ -214,6 +309,8 @@ The ONLY message type sent from server to clients/admins. Sent whenever:
   - `client_id` (string): Unique identifier
   - `team_name` (string): Display name
   - `connected_at` (number): Unix timestamp when client connected
+- `challenge` (string, optional): Unique 64-character challenge token (only sent to clients when buzzer is enabled)
+- `enable_timestamp` (number, optional): Server timestamp when buzzer was enabled (only sent to clients when buzzer is enabled)
 
 **TypeScript Interface:**
 ```typescript
@@ -232,6 +329,8 @@ interface CurrentState {
     team_name: string;
     connected_at: number;
   }>;
+  challenge?: string;  // Only present for clients when enabled
+  enable_timestamp?: number;  // Only present for clients when enabled
 }
 ```
 
@@ -274,8 +373,33 @@ ws.onmessage = async (event) => {
 ### 3. Sending a Buzz
 
 ```javascript
-// Only works when buzzer is enabled
-ws.send(JSON.stringify({ type: 'buzz' }));
+// Store challenge and timestamp when buzzer is enabled
+let currentChallenge = null;
+let enabledAt = null;
+
+ws.onmessage = async (event) => {
+  const data = JSON.parse(event.data);
+  
+  if (data.type === 'current_state') {
+    if (data.enabled && data.challenge) {
+      // Store challenge and timestamp
+      currentChallenge = data.challenge;
+      enabledAt = performance.now() / 1000; // Convert to seconds
+    }
+  }
+};
+
+// Send buzz with challenge and timestamps
+function buzz() {
+  const buzzedAt = performance.now() / 1000;
+  
+  ws.send(JSON.stringify({ 
+    type: 'buzz',
+    challenge: currentChallenge,
+    enabled_at: enabledAt,
+    buzzed_at: buzzedAt
+  }));
+}
 ```
 
 ### 4. Admin Controls
@@ -318,10 +442,24 @@ ws.onerror = (error) => {
 
 ### Timing System
 
-- First buzz sets the baseline (delay_ms = 0.0)
-- Subsequent buzzes show delay in milliseconds from first buzz
+- **Fair Play**: Ranking is based on client reaction time (network-independent)
+- First buzz sets the baseline reaction time
+- Subsequent buzzes show delay in milliseconds from first reaction time
 - Timing is accurate to sub-millisecond precision
 - Each client can only buzz once per round
+- Slow networks don't affect ranking (only reaction time matters)
+
+**How it works:**
+1. Client receives enable message and logs timestamp (`enabled_at`)
+2. Client presses buzz and logs timestamp (`buzzed_at`)
+3. Client sends both timestamps to server
+4. Server calculates reaction time: `buzzed_at - enabled_at`
+5. Server ranks by reaction time (fastest reaction wins)
+
+**Example:**
+- Team A: 500ms network delay, 150ms reaction → Rank based on 150ms
+- Team B: 50ms network delay, 200ms reaction → Rank based on 200ms
+- Team A wins despite slower network!
 
 ### Client Restrictions
 
@@ -377,9 +515,79 @@ ws.onmessage = async (event) => {
 ## Security
 
 - WebSocket uses WSS (TLS encryption)
-- No authentication required (open system)
-- Admin controls are not password-protected
+- Admin access requires JWT authentication
+- JWT tokens expire after 24 hours
+- Admin credentials stored in .env file
 - Client IDs should be randomly generated
+
+### Admin Authentication
+
+The admin dashboard requires login with username and password:
+
+1. **Login Flow:**
+   - Admin enters credentials on login page
+   - Client sends `admin_login` message
+   - Server validates credentials against .env
+   - Server returns JWT token (24-hour expiration)
+   - Client stores token and uses for all admin operations
+
+2. **Token Usage:**
+   - Token required for `register_admin`
+   - Token required for all admin controls (enable/disable/reset)
+   - Token validated on every admin operation
+   - Expired tokens are rejected with `auth_failed` message
+
+3. **Environment Variables:**
+   ```
+   ADMIN_USERNAME=admin
+   ADMIN_PASSWORD=your-secure-password
+   JWT_SECRET=your-secret-key-change-in-production
+   ```
+
+### Anti-Cheat System
+
+The system implements a multi-layer anti-cheat mechanism:
+
+1. **Per-Client Challenge Tokens**
+   - Each client receives a unique 64-character challenge token when buzzer is enabled
+   - Challenge is regenerated every time buzzer is enabled
+   - Client must send back their specific challenge to buzz
+   - Server validates challenge matches the one sent to that client
+
+2. **Timestamp Validation**
+   - Client sends `enabled_at` (when they received enable message)
+   - Client sends `buzzed_at` (when they pressed the button)
+   - Server validates `enabled_at` is not earlier than server enable time (100ms tolerance)
+   - Server validates `buzzed_at` is not earlier than `enabled_at`
+
+3. **Reaction Time Validation**
+   - Server calculates reaction time: `buzzed_at - enabled_at`
+   - Minimum reaction time: 80ms (human physiological limit)
+   - Buzzes with superhuman reaction times are rejected
+
+4. **Cheat Detection Logging**
+   - Invalid challenges are logged server-side with team name
+   - Impossible timestamps are logged
+   - Superhuman reaction times are logged
+   - Cheaters are silently rejected (no error message to avoid revealing detection)
+
+**What This Prevents:**
+- Sending buzz without receiving enable message (no valid challenge)
+- Replaying old challenges (challenges reset every round)
+- Using another client's challenge (per-client validation)
+- Faking timestamps (server-side validation)
+- Superhuman reaction times (<80ms)
+- Network latency affecting fairness (ranking by reaction time, not arrival time)
+
+**What This Doesn't Prevent:**
+- Determined hackers with custom clients (but requires 4-8 hours of effort)
+- Bots that intercept WebSocket messages in real-time
+- Perfect security is impossible in client-side systems
+
+**Trade-off:**
+- Ranking by client reaction time is fair to all networks
+- But client controls timing (slightly more vulnerable to sophisticated cheats)
+- Mitigated by challenge validation + 80ms minimum + timestamp validation
 
 ---
 
@@ -496,15 +704,19 @@ connect();
 ## Message Summary
 
 ### Client → Server
+- `admin_login` - Authenticate as admin (get JWT token)
 - `register_client` - Register as a participant
-- `register_admin` - Register as an admin
+- `register_admin` - Register as an admin (requires JWT token)
 - `buzz` - Press the buzzer
-- `enable_buzzer` - Enable buzzer (admin only)
-- `disable_buzzer` - Disable buzzer (admin only)
-- `reset_buzzer` - Reset system (admin only)
+- `enable_buzzer` - Enable buzzer (admin only, requires JWT token)
+- `disable_buzzer` - Disable buzzer (admin only, requires JWT token)
+- `reset_buzzer` - Reset system (admin only, requires JWT token)
 
 ### Server → Client
-- `current_state` - The ONLY response message, sent on every state change
+- `login_success` - Admin login successful (includes JWT token)
+- `login_failed` - Admin login failed
+- `auth_failed` - JWT token invalid or expired
+- `current_state` - The main response message, sent on every state change
 
 ---
 
