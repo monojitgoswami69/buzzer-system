@@ -17,7 +17,6 @@ class BuzzerManager:
         self.admins: Set[websockets.WebSocketServerProtocol] = set()
         self.buzzer_enabled = False
         self.buzz_results: List[Dict] = []  # All buzzes in order
-        self.first_buzz_time: Optional[float] = None
         self.client_info: Dict[websockets.WebSocketServerProtocol, ClientInfo] = {}
         self.client_challenges: Dict[websockets.WebSocketServerProtocol, str] = {}  # Per-client challenges
         self.enable_timestamp: Optional[float] = None  # When buzzer was enabled
@@ -99,24 +98,17 @@ class BuzzerManager:
         
         print(f"✅ Valid buzz from {client_info.team_name}: {reaction_time_ms:.2f}ms reaction time")
         
-        # First buzz sets the baseline reaction time
-        if self.first_buzz_time is None:
-            self.first_buzz_time = reaction_time_ms
-            delay_ms = 0.0
-        else:
-            # Delay is difference from first reaction time
-            delay_ms = reaction_time_ms - self.first_buzz_time
-        
+        # Store the raw reaction time (not relative delay)
         buzz_entry = BuzzEntry(
             client_id=client_info.client_id,
             team_name=client_info.team_name,
             timestamp=time.time(),
-            delay_ms=delay_ms
+            delay_ms=reaction_time_ms  # Store raw reaction time
         )
         
         self.buzz_results.append(buzz_entry.to_dict())
         
-        # Sort results by delay_ms to maintain leaderboard order
+        # Sort results by reaction time (fastest first)
         self.buzz_results.sort(key=lambda x: x['delay_ms'])
         
         # Broadcast current state to all (buzzer stays enabled)
@@ -145,7 +137,6 @@ class BuzzerManager:
     async def reset_system(self):
         """Reset system to initial state (disabled, no buzzes)"""
         self.buzz_results = []
-        self.first_buzz_time = None  # Now stores first reaction time in ms
         self.buzzer_enabled = False
         self.enable_timestamp = None
         self.client_challenges.clear()

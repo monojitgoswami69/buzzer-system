@@ -269,13 +269,13 @@ The ONLY message type sent from server to clients/admins. Sent whenever:
       "client_id": "user_abc123",
       "team_name": "Team Alpha",
       "timestamp": 1735689600.123,
-      "delay_ms": 0.0
+      "delay_ms": 150.25
     },
     {
       "client_id": "user_def456",
       "team_name": "Team Beta",
       "timestamp": 1735689600.456,
-      "delay_ms": 333.0
+      "delay_ms": 200.50
     }
   ],
   "connected_clients": 5,
@@ -299,11 +299,11 @@ The ONLY message type sent from server to clients/admins. Sent whenever:
 **Fields:**
 - `type` (string): Always `"current_state"`
 - `enabled` (boolean): Whether the buzzer is currently enabled
-- `buzz_results` (array of objects): List of all buzzes in chronological order
+- `buzz_results` (array of objects): List of all buzzes sorted by reaction time (fastest first)
   - `client_id` (string): Unique identifier of the client who buzzed
   - `team_name` (string): Display name of the team
-  - `timestamp` (number): Unix timestamp when the buzz occurred
-  - `delay_ms` (number): Milliseconds after the first buzz (0.0 for first place)
+  - `timestamp` (number): Unix timestamp when the buzz was received by server
+  - `delay_ms` (number): Raw reaction time in milliseconds (time from enable to buzz)
 - `connected_clients` (number): Total number of connected clients
 - `clients_list` (array of objects): List of all connected clients
   - `client_id` (string): Unique identifier
@@ -443,8 +443,8 @@ ws.onerror = (error) => {
 ### Timing System
 
 - **Fair Play**: Ranking is based on client reaction time (network-independent)
-- First buzz sets the baseline reaction time
-- Subsequent buzzes show delay in milliseconds from first reaction time
+- Each buzz shows the raw reaction time in milliseconds
+- Results are sorted by reaction time (fastest first)
 - Timing is accurate to sub-millisecond precision
 - Each client can only buzz once per round
 - Slow networks don't affect ranking (only reaction time matters)
@@ -453,13 +453,15 @@ ws.onerror = (error) => {
 1. Client receives enable message and logs timestamp (`enabled_at`)
 2. Client presses buzz and logs timestamp (`buzzed_at`)
 3. Client sends both timestamps to server
-4. Server calculates reaction time: `buzzed_at - enabled_at`
+4. Server calculates reaction time: `(buzzed_at - enabled_at) * 1000` ms
 5. Server ranks by reaction time (fastest reaction wins)
+6. Timeline displays raw reaction time for each team
 
 **Example:**
-- Team A: 500ms network delay, 150ms reaction → Rank based on 150ms
-- Team B: 50ms network delay, 200ms reaction → Rank based on 200ms
-- Team A wins despite slower network!
+- Team A: 500ms network delay, 150ms reaction → Shows "150.00ms"
+- Team B: 50ms network delay, 200ms reaction → Shows "200.00ms"
+- Team C: 100ms network delay, 175ms reaction → Shows "175.00ms"
+- Leaderboard: Team A (150ms), Team C (175ms), Team B (200ms)
 
 ### Client Restrictions
 
