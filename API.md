@@ -148,15 +148,15 @@ Press the buzzer (only works when buzzer is enabled).
 **Fields:**
 - `type` (string, required): Must be `"buzz"`
 - `challenge` (string, required): Unique challenge token received from server when buzzer was enabled
-- `enabled_at` (number, required): Client-side timestamp (in seconds) when enable message was received
-- `buzzed_at` (number, required): Client-side timestamp (in seconds) when buzz button was pressed
+- `enabled_at` (number, required): Unix timestamp in seconds (use `Date.now() / 1000`) when enable message was received
+- `buzzed_at` (number, required): Unix timestamp in seconds (use `Date.now() / 1000`) when buzz button was pressed
 
 **Requirements:**
 - Buzzer must be enabled
 - Client must be registered
 - Client can only buzz once per round
 - Challenge must match the unique token sent to this specific client
-- `enabled_at` cannot be earlier than server enable time (100ms tolerance)
+- `enabled_at` cannot be earlier than server enable time (1 second tolerance for clock skew)
 - `buzzed_at` cannot be earlier than `enabled_at`
 - Reaction time (`buzzed_at - enabled_at`) must be ≥80ms (human minimum)
 
@@ -382,16 +382,16 @@ ws.onmessage = async (event) => {
   
   if (data.type === 'current_state') {
     if (data.enabled && data.challenge) {
-      // Store challenge and timestamp
+      // Store challenge and timestamp (Unix timestamp)
       currentChallenge = data.challenge;
-      enabledAt = performance.now() / 1000; // Convert to seconds
+      enabledAt = Date.now() / 1000; // Unix timestamp in seconds
     }
   }
 };
 
 // Send buzz with challenge and timestamps
 function buzz() {
-  const buzzedAt = performance.now() / 1000;
+  const buzzedAt = Date.now() / 1000; // Unix timestamp in seconds
   
   ws.send(JSON.stringify({ 
     type: 'buzz',

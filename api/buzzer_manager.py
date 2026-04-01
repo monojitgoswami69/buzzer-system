@@ -81,9 +81,9 @@ class BuzzerManager:
             print(f"❌ CHEAT DETECTED: Missing timestamps from {client_info.team_name}")
             return
         
-        # enabled_at cannot be earlier than when server enabled buzzer
-        if self.enable_timestamp and enabled_at < self.enable_timestamp - 0.1:  # 100ms tolerance
-            print(f"❌ CHEAT DETECTED: Impossible enabled_at from {client_info.team_name}")
+        # enabled_at cannot be earlier than when server enabled buzzer (with 1 second tolerance for clock skew)
+        if self.enable_timestamp and enabled_at < self.enable_timestamp - 1.0:
+            print(f"❌ CHEAT DETECTED: Impossible enabled_at from {client_info.team_name} (enabled_at: {enabled_at}, server: {self.enable_timestamp})")
             return
         
         # buzzed_at cannot be earlier than enabled_at
@@ -96,6 +96,8 @@ class BuzzerManager:
         if reaction_time_ms < 80:
             print(f"❌ CHEAT DETECTED: Superhuman reaction ({reaction_time_ms:.2f}ms) from {client_info.team_name}")
             return
+        
+        print(f"✅ Valid buzz from {client_info.team_name}: {reaction_time_ms:.2f}ms reaction time")
         
         # First buzz sets the baseline reaction time
         if self.first_buzz_time is None:

@@ -285,7 +285,7 @@ function connect() {
             // Store challenge and timestamp when buzzer is enabled
             if (data.enabled && data.challenge) {
                 currentChallenge = data.challenge;
-                enabledAt = performance.now() / 1000; // Convert to seconds
+                enabledAt = Date.now() / 1000; // Unix timestamp in seconds
             } else if (!data.enabled) {
                 // Clear challenge when buzzer is disabled
                 currentChallenge = null;
@@ -320,18 +320,17 @@ function updateUI(data) {
     
     // Update buzzer status and button
     if (data.enabled) {
-        buzzerStatusText.innerHTML = '<span class="text-tertiary">Buzzer Active</span>';
-        
         // Check if this client already buzzed
         const myBuzz = data.buzz_results?.find(b => b.client_id === clientId);
         if (myBuzz) {
+            buzzerStatusText.innerHTML = '<span class="text-primary">Buzzed!</span>';
             buzzerBtn.disabled = true;
-            buzzerBtn.className = 'buzzer-button bg-primary text-on-primary flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-not-allowed';
+            buzzerBtn.className = 'buzzer-button bg-surface-container text-on-surface-variant flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-not-allowed opacity-50';
             hasPressed = true;
-        } else {
+        } else if (!hasPressed) {
+            buzzerStatusText.innerHTML = '<span class="text-tertiary">Buzzer Active</span>';
             buzzerBtn.disabled = false;
             buzzerBtn.className = 'buzzer-button bg-tertiary text-on-tertiary flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-pointer hover:opacity-95 buzzer-enabled';
-            hasPressed = false;
         }
     } else {
         buzzerStatusText.innerHTML = '<span class="text-on-surface-variant">Waiting...</span>';
@@ -398,9 +397,13 @@ function escapeHtml(text) {
 function buzz() {
     if (!hasPressed && ws && ws.readyState === WebSocket.OPEN && !buzzerBtn.disabled && currentChallenge) {
         hasPressed = true;
-        buzzerBtn.className = 'buzzer-button bg-primary text-on-primary flex items-center justify-center text-4xl font-black tracking-[0.1em]';
         
-        const buzzedAt = performance.now() / 1000; // Convert to seconds
+        const buzzedAt = Date.now() / 1000; // Unix timestamp in seconds
+        
+        // Update UI immediately
+        buzzerStatusText.innerHTML = '<span class="text-primary">Buzzed!</span>';
+        buzzerBtn.disabled = true;
+        buzzerBtn.className = 'buzzer-button bg-surface-container text-on-surface-variant flex items-center justify-center text-4xl font-black tracking-[0.1em] cursor-not-allowed opacity-50';
         
         ws.send(JSON.stringify({ 
             type: 'buzz',
