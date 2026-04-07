@@ -110,15 +110,22 @@ class BuzzerServer:
     
     async def _process_request(self, path, request_headers):
         """Handle HTTP requests for health checks on the same port."""
-        # Health check endpoints
+        # Check if this is a WebSocket upgrade request
+        upgrade_header = request_headers.get("Upgrade", "").lower()
+        if upgrade_header == "websocket":
+            # Let websockets library handle the WebSocket upgrade
+            return None
+            
+        # Handle HTTP health check endpoints
         if path == "/health" or path == "/":
             return (200, [("Content-Type", "text/plain")], b"OK\n")
         elif path == "/ready":
             return (200, [("Content-Type", "text/plain")], b"READY\n")
         elif path == "/live":
             return (200, [("Content-Type", "text/plain")], b"LIVE\n")
-        # Return None to let websockets handle the WebSocket upgrade
-        return None
+        
+        # For any other HTTP request, return 404
+        return (404, [("Content-Type", "text/plain")], b"Not Found\n")
     
     async def start(self) -> None:
         """Start the WebSocket server."""
