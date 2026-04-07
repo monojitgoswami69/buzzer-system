@@ -9,7 +9,7 @@ interface TeamsListProps {
 
 export function TeamsList({ clients, connectedCount, showHeader = true }: TeamsListProps) {
   return (
-    <section className="hidden md:flex md:w-48 lg:w-64 xl:w-80 border-r border-surface-container flex-col bg-surface-container-lowest md:overflow-hidden">
+    <section className="hidden md:flex md:w-48 lg:w-64 xl:w-80 border-r border-surface-container flex-col bg-surface-container-lowest md:h-full md:overflow-hidden">
       {showHeader && (
         <div className="p-4 lg:p-6 xl:p-8 border-b border-surface-container flex-shrink-0">
           <h2 className="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant mb-4">

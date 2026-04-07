@@ -24,7 +24,7 @@ export function AdminControls({ buzzerStatus, onAction }: AdminControlsProps) {
   };
 
   return (
-    <section className="flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-8 lg:p-12 text-center md:border-r border-surface-container md:overflow-y-auto">
+    <section className="min-h-[60vh] md:min-h-0 flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-8 lg:p-12 text-center md:border-r border-surface-container">
       <div className="max-w-md w-full">
         {/* Status Display */}
         <div className="mb-8 md:mb-12">

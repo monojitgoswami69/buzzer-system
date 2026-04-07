@@ -1,16 +1,26 @@
 import type { BuzzResult } from '@/types';
-import { formatReactionTime, padNumber } from '@/lib/utils';
+import { cn, formatReactionTime, padNumber } from '@/lib/utils';
 import { useClock } from '@/hooks/useClock';
 
 interface BuzzTimelineProps {
   results: BuzzResult[];
+  isMobile?: boolean;
 }
 
-export function BuzzTimeline({ results }: BuzzTimelineProps) {
+export function BuzzTimeline({ results, isMobile = false }: BuzzTimelineProps) {
   const currentTime = useClock();
 
   return (
-    <section className="w-full md:w-48 lg:w-64 xl:w-80 flex flex-col bg-surface-container-low md:overflow-hidden">
+    <section
+      className={cn(
+        'flex flex-col bg-surface-container-low',
+        // Desktop: fixed width, fill available height, internal scroll
+        // Mobile: full width, natural height (no overflow hidden)
+        isMobile
+          ? 'w-full min-h-[40vh]'
+          : 'hidden md:flex md:w-48 lg:w-64 xl:w-80 md:h-full md:overflow-hidden'
+      )}
+    >
       <div className="p-4 lg:p-6 border-b border-surface-container flex justify-between items-center flex-shrink-0">
         <div>
           <h2 className="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant">
@@ -21,7 +31,13 @@ export function BuzzTimeline({ results }: BuzzTimelineProps) {
           {currentTime}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-3 custom-scrollbar">
+      <div
+        className={cn(
+          'p-4 lg:p-6 space-y-3',
+          // Desktop: scroll internally, Mobile: expand naturally
+          isMobile ? '' : 'flex-1 overflow-y-auto custom-scrollbar'
+        )}
+      >
         {results.length > 0 ? (
           results.map((result, index) => (
             <BuzzResultCard key={result.client_id} result={result} rank={index + 1} />
