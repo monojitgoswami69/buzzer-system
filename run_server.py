@@ -8,16 +8,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'backend-gen2'))
 
 from server import create_server
 
-# Render provides PORT for HTTP, but we need WebSocket port
-# Use BUZZER_PORT if set, otherwise fall back to PORT
-BUZZER_PORT = int(os.environ.get('BUZZER_PORT', os.environ.get('PORT', '8765')))
-HEALTH_PORT = int(os.environ.get('HEALTH_PORT', '8080'))
+# Render provides PORT environment variable - we MUST use it
+# For WebSocket, we use the same port for both WS and health checks
+PORT = int(os.environ.get('PORT', '8765'))
 HOST = os.environ.get('BUZZER_HOST', '0.0.0.0')
 
 if __name__ == "__main__":
     server = create_server(
         host=HOST,
-        port=BUZZER_PORT,
-        health_port=HEALTH_PORT
+        port=PORT,
+        health_port=PORT  # Use same port for health checks on Render
     )
     server.run()

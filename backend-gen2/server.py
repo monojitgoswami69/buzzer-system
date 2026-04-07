@@ -194,8 +194,11 @@ class BuzzerServer:
         else:
             self.logger.info("Using default asyncio event loop")
         
-        # Start health check server
-        self._start_health_server()
+        # Start health check server only if different port
+        if self.health_port != self.port:
+            self._start_health_server()
+        else:
+            self.logger.info("Health checks will be handled on WebSocket port")
         
         # Setup signal handlers
         try:
@@ -204,7 +207,22 @@ class BuzzerServer:
             # Windows doesn't support add_signal_handler
             self.logger.warning("Signal handlers not supported on this platform")
         
-        # Start WebSocket server
+        # Create HTTP handler for health checks on same port
+        async def process_request(path, request_headers):
+            """Handle HTTP requests for health checks."""
+            if path == "/health" or path == "/":
+                return (200, [("Content-Type", "text/plain")], b"OK\n")
+            elif path == "/ready":
+                if HealthCheckHandler.server_ready:
+                    return (200, [("Content-Type", "text/plain")], b"READY\n")
+                else:
+                    return (503, [("Content-Type", "text/plain")], b"NOT READY\n")
+            elif path == "/live":
+                return (200, [("Content-Type", "text/plain")], b"LIVE\n")
+            # Return None to let websockets handle the WebSocket upgrade
+            return None
+        
+        # Start WebSocket server with HTTP handler
         self._server = await websockets.serve(
             self.ws_handler.handle_connection,
             self.host,
@@ -214,13 +232,16 @@ class BuzzerServer:
             compression=config.websocket.compression,
             ping_interval=config.websocket.ping_interval,
             ping_timeout=config.websocket.ping_timeout,
-            origins=None  # Allow all origins (CORS handled elsewhere if needed)
+            origins=None,  # Allow all origins (CORS handled elsewhere if needed)
+            process_request=process_request if self.health_port == self.port else None
         )
         
         # Mark as ready
         HealthCheckHandler.server_ready = True
         
         self.logger.info(f"CHRONO-BUZZ WebSocket server running on ws://{self.host}:{self.port}")
+        if self.health_port == self.port:
+            self.logger.info(f"Health check endpoint: http://{self.host}:{self.port}/health")
         self.logger.info("Server is ready to accept connections")
         
         # Wait for shutdown signal
