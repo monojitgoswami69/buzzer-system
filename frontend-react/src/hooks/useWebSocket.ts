@@ -50,9 +50,21 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   }, [autoReconnect]);
 
   const connect = useCallback(() => {
+    // Prevent multiple simultaneous connections
+    if (wsRef.current?.readyState === WebSocket.CONNECTING || 
+        wsRef.current?.readyState === WebSocket.OPEN) {
+      return;
+    }
+
     // Clean up existing connection
     if (wsRef.current) {
       wsRef.current.close();
+    }
+
+    // Clear any pending reconnect
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = undefined;
     }
 
     setConnectionStatus('connecting');
@@ -78,8 +90,8 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
       setConnectionStatus('disconnected');
       onDisconnectRef.current?.();
 
-      // Auto-reconnect if enabled
-      if (shouldReconnectRef.current) {
+      // Auto-reconnect if enabled and not manually disconnected
+      if (shouldReconnectRef.current && wsRef.current === ws) {
         reconnectTimeoutRef.current = setTimeout(() => {
           connect();
         }, config.reconnectDelay);

@@ -100,11 +100,12 @@ export function ClientPage() {
     });
   }, [send, teamName]);
 
-  // Connect on mount
+  // Connect on mount only once
   useEffect(() => {
     setConnectionStatus('connecting');
     connect();
-  }, [connect]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Register when connection status changes to connected
   useEffect(() => {

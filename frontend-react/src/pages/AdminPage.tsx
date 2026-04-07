@@ -18,7 +18,7 @@ import { BuzzTimeline } from '@/components/BuzzTimeline';
 import { LoginForm } from '@/components/LoginForm';
 import { AdminControls } from '@/components/AdminControls';
 
-type AdminAction = 'enable_buzzer' | 'disable_buzzer' | 'reset_buzzer' | 'lock_buzzer' | 'full_reset';
+type AdminAction = 'enable_buzzer' | 'disable_buzzer' | 'reset_buzzer';
 
 export function AdminPage() {
   // Auth state
@@ -145,7 +145,8 @@ export function AdminPage() {
       setConnectionStatus('connecting');
       connect();
     }
-  }, [isAuthenticated, connect]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
 
   // Register as admin when main connection is established
   useEffect(() => {
