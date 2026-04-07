@@ -32,6 +32,18 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const shouldReconnectRef = useRef(autoReconnect);
 
+  // Store callbacks in refs to avoid recreating connect function
+  const onMessageRef = useRef(onMessage);
+  const onConnectRef = useRef(onConnect);
+  const onDisconnectRef = useRef(onDisconnect);
+
+  // Keep refs up to date
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+    onConnectRef.current = onConnect;
+    onDisconnectRef.current = onDisconnect;
+  }, [onMessage, onConnect, onDisconnect]);
+
   // Update reconnect flag when option changes
   useEffect(() => {
     shouldReconnectRef.current = autoReconnect;
@@ -50,13 +62,13 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
 
     ws.onopen = () => {
       setConnectionStatus('connected');
-      onConnect?.();
+      onConnectRef.current?.();
     };
 
     ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data) as ServerMessage;
-        onMessage?.(message);
+        onMessageRef.current?.(message);
       } catch (error) {
         console.error('[v0] Failed to parse WebSocket message:', error);
       }
@@ -64,7 +76,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
 
     ws.onclose = () => {
       setConnectionStatus('disconnected');
-      onDisconnect?.();
+      onDisconnectRef.current?.();
 
       // Auto-reconnect if enabled
       if (shouldReconnectRef.current) {
@@ -77,7 +89,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
     ws.onerror = (error) => {
       console.error('[v0] WebSocket error:', error);
     };
-  }, [onMessage, onConnect, onDisconnect]);
+  }, []);
 
   const disconnect = useCallback(() => {
     shouldReconnectRef.current = false;

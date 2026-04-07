@@ -143,20 +143,22 @@ export function ClientPage() {
   }, [connectionStatus, registerClient]);
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col">
-      {/* Top Banner: Status Indicator */}
+    <div className="min-h-screen flex flex-col">
+      {/* Top Banner: Status Indicator - Block element, content flows below */}
       <StatusBanner status={connectionStatus} />
 
       {/* Mobile Team Count Banner */}
       <MobileTeamCount count={connectedCount} />
 
-      {/* Main Content Grid - Mobile: middle, right, left order */}
-      <main className="flex-1 flex flex-col md:flex-row overflow-hidden">
-        {/* Left Column: Connected Teams (Hidden on Mobile, shows last on mobile via order) */}
+      {/* Main Content Grid */}
+      {/* Mobile: single column flow (buzzer -> timeline -> teams), natural scroll */}
+      {/* Desktop: 3-column layout with viewport-capped heights and internal scroll */}
+      <main className="flex-1 flex flex-col md:flex-row md:h-[calc(100vh-theme(spacing.12))] md:overflow-hidden">
+        {/* Left Column: Connected Teams (Hidden on Mobile) */}
         <TeamsList clients={clientsList} connectedCount={connectedCount} />
 
         {/* Center Column: Team Name & Buzzer (Shows first on mobile) */}
-        <section className="flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-8 lg:p-12 text-center md:border-r border-surface-container order-first md:order-none overflow-y-auto">
+        <section className="min-h-[60vh] md:min-h-0 flex-1 flex flex-col items-center justify-center bg-white p-6 md:p-8 lg:p-12 text-center md:border-r border-surface-container order-first md:order-none md:overflow-y-auto">
           <TeamNameInput
             value={teamName}
             onChange={setTeamName}
@@ -169,12 +171,17 @@ export function ClientPage() {
           />
         </section>
 
-        {/* Right Column: Buzz Timeline (Shows second on mobile) */}
-        <div className="order-2 md:order-none">
-          <BuzzTimeline results={buzzResults} />
+        {/* Right Column: Buzz Timeline (Desktop only) */}
+        <div className="hidden md:block md:order-none">
+          <BuzzTimeline results={buzzResults} isMobile={false} />
         </div>
 
-        {/* Mobile: Connected Teams at bottom */}
+        {/* Mobile: Buzz Timeline (full height, natural flow) */}
+        <div className="md:hidden order-2">
+          <BuzzTimeline results={buzzResults} isMobile={true} />
+        </div>
+
+        {/* Mobile: Connected Teams at bottom (full height, natural flow) */}
         <div className="md:hidden order-3 border-t border-surface-container">
           <MobileTeamsList clients={clientsList} />
         </div>
@@ -183,27 +190,30 @@ export function ClientPage() {
   );
 }
 
-// Mobile-only teams list component
+// Mobile-only teams list component - full height, natural scroll
 function MobileTeamsList({ clients }: { clients: ConnectedClient[] }) {
-  if (clients.length === 0) {
-    return (
-      <div className="p-4 text-center text-sm text-on-surface-variant italic">
-        No teams connected
-      </div>
-    );
-  }
-
   return (
-    <div className="max-h-32 overflow-y-auto custom-scrollbar">
-      {clients.map((client) => (
-        <div
-          key={client.client_id}
-          className="px-4 py-2 flex items-center justify-between border-b border-surface-container last:border-b-0"
-        >
-          <span className="font-medium text-sm">{client.team_name}</span>
-          <span className="h-1.5 w-1.5 bg-tertiary rounded-full" />
+    <div className="min-h-[30vh] bg-surface-container-lowest p-4">
+      <h2 className="text-[0.6875rem] font-black uppercase tracking-[0.15em] text-on-surface-variant mb-4">
+        Connected Teams
+      </h2>
+      {clients.length === 0 ? (
+        <div className="py-8 text-center text-sm text-on-surface-variant italic">
+          No teams connected
         </div>
-      ))}
+      ) : (
+        <div className="space-y-2">
+          {clients.map((client) => (
+            <div
+              key={client.client_id}
+              className="px-4 py-3 flex items-center justify-between bg-white rounded-lg border border-surface-container"
+            >
+              <span className="font-medium text-sm">{client.team_name}</span>
+              <span className="h-2 w-2 bg-tertiary rounded-full" />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
