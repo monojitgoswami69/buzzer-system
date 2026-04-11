@@ -1,6 +1,6 @@
 /**
  * CHRONO-BUZZ Type Definitions
- * Matches backend-gen2 API specification
+ * Matches backend API specification
  */
 
 // ============================================================================

@@ -2,10 +2,10 @@
 Main entry point for running the CHRONO-BUZZ server.
 
 Usage:
-    python -m backend_gen2
+    python -m backend
 
 Or with environment variables:
-    PORT=10000 python -m backend_gen2
+    PORT=10000 python -m backend
 """
 import argparse
 import os

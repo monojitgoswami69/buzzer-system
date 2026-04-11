@@ -4,16 +4,16 @@ Configuration settings for the CHRONO-BUZZ buzzer system.
 All settings can be overridden via environment variables.
 Production deployments MUST set security-critical variables.
 
-Supports .env file in the backend-gen2 directory or project root.
+Supports .env file in the backend directory or project root.
 """
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load .env file from backend-gen2 directory or project root
+# Load .env file from backend directory or project root
 _env_paths = [
-    Path(__file__).parent / ".env",  # backend-gen2/.env
+    Path(__file__).parent / ".env",  # backend/.env
     Path(__file__).parent.parent / ".env",  # project root .env
 ]
 for _env_path in _env_paths:

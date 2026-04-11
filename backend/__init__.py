@@ -1,5 +1,5 @@
 """
-CHRONO-BUZZ Backend Gen2
+CHRONO-BUZZ Backend
 
 A production-ready, latency-fair buzzer system for quiz competitions.
 
@@ -11,7 +11,7 @@ Features:
 - Real-time WebSocket communication
 
 Quick Start:
-    from backend_gen2 import create_server
+    from backend import create_server
     server = create_server()
     server.run()
 

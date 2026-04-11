@@ -1,4 +1,4 @@
-# CHRONO-BUZZ Backend Gen2 Dependencies
+# CHRONO-BUZZ Backend Dependencies
 # =====================================
 
 # WebSocket server
