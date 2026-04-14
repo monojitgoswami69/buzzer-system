@@ -1,4 +1,4 @@
-"""Data models for backend-new runtime state."""
+"""Data models for backend-new API runtime state."""
 
 from dataclasses import dataclass
 from typing import Optional
@@ -19,8 +19,10 @@ class ParticipantSession:
 
 @dataclass
 class AdminSession:
-    token: str
+    session_id: str
+    username: str
     logged_in_at: float
+    expires_at: float
 
 
 @dataclass

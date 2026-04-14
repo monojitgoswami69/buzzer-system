@@ -1,4 +1,4 @@
-"""Module entrypoint for backend-new server."""
+"""Module entrypoint for backend-new API server."""
 
 import argparse
 import os

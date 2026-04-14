@@ -69,6 +69,7 @@ export interface AdminLoginSuccess {
 export interface AdminLoginFailed {
   type: 'admin_login_failed';
   message: string;
+  retry_after?: number;
 }
 
 export interface BuzzAccepted {

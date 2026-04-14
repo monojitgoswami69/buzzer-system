@@ -72,8 +72,16 @@ class MessageHandler:
     async def send_admin_login_success(self, websocket: WebSocketServerProtocol, token: str) -> None:
         await self.send_to_socket(websocket, {"type": "admin_login_success", "token": token})
 
-    async def send_admin_login_failed(self, websocket: WebSocketServerProtocol, message: str) -> None:
-        await self.send_to_socket(websocket, {"type": "admin_login_failed", "message": message})
+    async def send_admin_login_failed(
+        self,
+        websocket: WebSocketServerProtocol,
+        message: str,
+        retry_after: int | None = None,
+    ) -> None:
+        payload: dict[str, object] = {"type": "admin_login_failed", "message": message}
+        if retry_after is not None:
+            payload["retry_after"] = retry_after
+        await self.send_to_socket(websocket, payload)
 
     async def send_registration_bootstrap(self, websocket: WebSocketServerProtocol) -> None:
         payload = await self.manager.registration_bootstrap_payload(websocket)

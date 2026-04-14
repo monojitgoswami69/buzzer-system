@@ -1,6 +1,7 @@
-"""Core state management for backend-new buzzer flow."""
+"""Core state management for the backend-new buzzer flow."""
 
 import asyncio
+from collections import defaultdict
 import hmac
 import math
 import re
@@ -24,6 +25,7 @@ class BuzzerManager:
         self._status: str = "disabled"  # disabled | enabled
         self._enable_timestamp: Optional[float] = None
         self._timeline: list[TimelineEntry] = []
+        self._buzz_attempts: dict[str, list[float]] = defaultdict(list)
 
         self._lock = asyncio.Lock()
 
@@ -132,24 +134,49 @@ class BuzzerManager:
 
             return participant_removed, admin_removed
 
-    async def admin_login(self, websocket: WebSocketServerProtocol, token: str) -> None:
-        async with self._lock:
-            self._admins[websocket] = AdminSession(token=token, logged_in_at=time.time())
+    def _check_buzz_rate_limit_locked(self, client_id: str) -> bool:
+        now = time.time()
+        window_start = now - 60
+        self._buzz_attempts[client_id] = [
+            attempt for attempt in self._buzz_attempts[client_id] if attempt > window_start
+        ]
 
-    async def verify_admin_token(
+        if len(self._buzz_attempts[client_id]) >= config.security.max_buzz_attempts_per_minute:
+            return False
+
+        self._buzz_attempts[client_id].append(now)
+        return True
+
+    async def admin_login(
         self,
         websocket: WebSocketServerProtocol,
-        token: Optional[str],
+        session_id: str,
+        username: str,
+        expires_at: float,
+    ) -> None:
+        async with self._lock:
+            self._admins[websocket] = AdminSession(
+                session_id=session_id,
+                username=username,
+                logged_in_at=time.time(),
+                expires_at=expires_at,
+            )
+
+    async def verify_admin_session(
+        self,
+        websocket: WebSocketServerProtocol,
+        session_id: str,
     ) -> tuple[bool, Optional[str], Optional[str]]:
         async with self._lock:
             admin = self._admins.get(websocket)
             if not admin:
                 return False, "AUTH_FAILED", "Not an authenticated admin connection"
 
-            if not token:
-                return False, "TOKEN_REQUIRED", "Token required"
+            if time.time() > admin.expires_at:
+                self._admins.pop(websocket, None)
+                return False, "TOKEN_INVALID_OR_EXPIRED", "Token invalid or expired"
 
-            if not hmac.compare_digest(token.encode(), admin.token.encode()):
+            if not hmac.compare_digest(session_id.encode(), admin.session_id.encode()):
                 return False, "TOKEN_INVALID_OR_EXPIRED", "Token invalid or expired"
 
             return True, None, None
@@ -179,6 +206,7 @@ class BuzzerManager:
         async with self._lock:
             self._status = "enabled"
             self._enable_timestamp = time.time()
+            self._buzz_attempts.clear()
 
             for participant in self._participants.values():
                 participant.has_buzzed_current_cycle = False
@@ -195,6 +223,7 @@ class BuzzerManager:
         async with self._lock:
             self._status = "disabled"
             self._enable_timestamp = None
+            self._buzz_attempts.clear()
 
             for participant in self._participants.values():
                 participant.challenge = None
@@ -245,7 +274,17 @@ class BuzzerManager:
                     reason="Already buzzed this enable cycle",
                 )
 
-            if not participant.challenge or challenge != participant.challenge:
+            if not self._check_buzz_rate_limit_locked(participant.client_id):
+                return BuzzOutcome(
+                    accepted=False,
+                    code="RATE_LIMITED",
+                    reason="Too many buzz attempts",
+                )
+
+            if (
+                not participant.challenge
+                or not hmac.compare_digest(challenge.encode(), participant.challenge.encode())
+            ):
                 return BuzzOutcome(
                     accepted=False,
                     code="INVALID_CHALLENGE",
@@ -267,6 +306,14 @@ class BuzzerManager:
                     reason="client_received_at is before server enable timestamp",
                 )
 
+            max_client_received = self._enable_timestamp + config.buzzer.max_latency_tolerance_sec
+            if client_received_at > max_client_received:
+                return BuzzOutcome(
+                    accepted=False,
+                    code="TIMESTAMP_TOO_LATE",
+                    reason="client_received_at is too far after server enable timestamp",
+                )
+
             if buzzed_at < client_received_at:
                 return BuzzOutcome(
                     accepted=False,
@@ -275,6 +322,20 @@ class BuzzerManager:
                 )
 
             reaction_time_ms = (buzzed_at - client_received_at) * 1000.0
+            if reaction_time_ms < config.buzzer.min_reaction_time_ms:
+                return BuzzOutcome(
+                    accepted=False,
+                    code="REACTION_TIME_TOO_FAST",
+                    reason="Reaction time is below the minimum allowed threshold",
+                )
+
+            if reaction_time_ms > config.buzzer.max_reaction_time_ms:
+                return BuzzOutcome(
+                    accepted=False,
+                    code="REACTION_TIME_TOO_LONG",
+                    reason="Reaction time exceeds the maximum allowed threshold",
+                )
+
             entry = TimelineEntry(
                 client_id=participant.client_id,
                 team_name=participant.team_name,

@@ -55,7 +55,11 @@ class BuzzerNewServer:
         self.admin_auth = AdminAuthManager(
             username=config.admin_auth.username,
             password=config.admin_auth.password,
+            jwt_secret=config.admin_auth.jwt_secret,
+            jwt_algorithm=config.admin_auth.jwt_algorithm,
             token_bytes=config.admin_auth.token_bytes,
+            max_login_attempts_per_minute=config.security.max_login_attempts_per_minute,
+            session_ttl_sec=config.security.admin_session_ttl_sec,
         )
         self.websocket_handler = WebSocketHandler(
             manager=self.manager,

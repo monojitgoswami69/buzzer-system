@@ -60,7 +60,20 @@ class WebSocketHandler:
 
         self._pending_name_tasks[websocket] = asyncio.create_task(_debounced())
 
+    def _get_client_ip(self, websocket: WebSocketServerProtocol) -> str:
+        try:
+            if hasattr(websocket, "request_headers"):
+                forwarded = websocket.request_headers.get("X-Forwarded-For")
+                if forwarded:
+                    return forwarded.split(",")[0].strip()
+            if websocket.remote_address:
+                return str(websocket.remote_address[0])
+        except Exception:
+            return "unknown"
+        return "unknown"
+
     async def handle_connection(self, websocket: WebSocketServerProtocol) -> None:
+        client_ip = self._get_client_ip(websocket)
         try:
             async for raw_message in websocket:
                 try:
@@ -80,7 +93,7 @@ class WebSocketHandler:
                     elif msg_type == "set_name":
                         await self._handle_set_name(websocket, data)
                     elif msg_type == "admin_login":
-                        await self._handle_admin_login(websocket, data)
+                        await self._handle_admin_login(websocket, data, client_ip)
                     elif msg_type == "enable_buzzer":
                         await self._handle_enable_buzzer(websocket, data)
                     elif msg_type == "disable_buzzer":
@@ -159,7 +172,7 @@ class WebSocketHandler:
         if changed:
             self._schedule_name_broadcast(websocket)
 
-    async def _handle_admin_login(self, websocket: WebSocketServerProtocol, data: dict) -> None:
+    async def _handle_admin_login(self, websocket: WebSocketServerProtocol, data: dict, client_ip: str) -> None:
         if await self.manager.is_registered_participant(websocket):
             await self.messages.send_admin_login_failed(
                 websocket,
@@ -173,22 +186,44 @@ class WebSocketHandler:
             await self.messages.send_admin_login_failed(websocket, "Invalid admin_login payload")
             return
 
-        if not self.admin_auth.verify_credentials(username, password):
-            await self.messages.send_admin_login_failed(websocket, "Invalid credentials")
+        result = self.admin_auth.verify_credentials(username, password, client_ip)
+        if not result.success or not result.token or result.expires_at is None:
+            await self.messages.send_admin_login_failed(
+                websocket,
+                result.error or "Invalid credentials",
+                result.retry_after,
+            )
             return
 
-        token = self.admin_auth.issue_token()
-        await self.manager.admin_login(websocket, token)
-        await self.messages.send_admin_login_success(websocket, token)
+        if not result.session_id or not result.username:
+            await self.messages.send_admin_login_failed(websocket, "Server configuration error")
+            return
+
+        await self.manager.admin_login(
+            websocket,
+            result.session_id,
+            result.username,
+            result.expires_at,
+        )
+        await self.messages.send_admin_login_success(websocket, result.token)
         await self.messages.send_admin_bootstrap(websocket)
 
     async def _verify_admin_command(self, websocket: WebSocketServerProtocol, data: dict) -> bool:
         token = data.get("token")
-        if token is not None and not isinstance(token, str):
+        if token is None:
             await self.messages.send_error(websocket, "TOKEN_REQUIRED", "Token required")
             return False
 
-        ok, code, message = await self.manager.verify_admin_token(websocket, token)
+        if not isinstance(token, str):
+            await self.messages.send_error(websocket, "TOKEN_REQUIRED", "Token required")
+            return False
+
+        is_valid, error, payload = self.admin_auth.verify_token(token)
+        if not is_valid or payload is None:
+            await self.messages.send_error(websocket, "TOKEN_INVALID_OR_EXPIRED", error or "Token invalid or expired")
+            return False
+
+        ok, code, message = await self.manager.verify_admin_session(websocket, payload.jti)
         if not ok:
             await self.messages.send_error(websocket, code or "AUTH_FAILED", message or "Auth failed")
             return False
