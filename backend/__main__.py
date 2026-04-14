@@ -13,14 +13,27 @@ import os
 from .server import create_server
 
 
+def _safe_int_env(*keys: str, default: int) -> int:
+    """Return first valid integer env value from keys, else default."""
+    for key in keys:
+        raw = os.getenv(key)
+        if raw is None:
+            continue
+        try:
+            return int(raw)
+        except ValueError:
+            continue
+    return default
+
+
 def main() -> None:
     """Parse arguments and start the server."""
     parser = argparse.ArgumentParser(
         description="CHRONO-BUZZ Latency-Fair Buzzer System"
     )
     
-    # Render provides PORT environment variable
-    default_port = int(os.getenv("PORT", "8765"))
+    # Respect BUZZER_PORT first, then platform PORT fallback.
+    default_port = _safe_int_env("BUZZER_PORT", "PORT", default=8765)
     
     parser.add_argument(
         "--host",

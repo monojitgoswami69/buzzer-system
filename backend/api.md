@@ -51,12 +51,12 @@ Default: `ws://localhost:8765`
 ### Health Check (HTTP)
 
 ```
-GET http://{host}:{health_port}/health  → 200 OK
-GET http://{host}:{health_port}/ready   → 200 READY | 503 NOT READY
-GET http://{host}:{health_port}/live    → 200 LIVE
+GET http://{host}:{port}/health  → 200 OK
+GET http://{host}:{port}/ready   → 200 READY
+GET http://{host}:{port}/live    → 200 LIVE
 ```
 
-Default health port: `8080`
+Health checks are served on the same port as WebSocket.
 
 ---
 
@@ -643,7 +643,12 @@ ws.onmessage = (event) => {
 |----------|---------|-------------|
 | `BUZZER_HOST` | `0.0.0.0` | Bind address |
 | `BUZZER_PORT` | `8765` | WebSocket port |
-| `HEALTH_PORT` | `8080` | Health check HTTP port |
+| `PORT` | `8765` | Platform-provided fallback port |
+| `HEALTH_PORT` | `8080` | Reserved compatibility setting |
+| `WS_MAX_MESSAGE_SIZE` | `2048` | Max WebSocket message size (bytes) |
+| `WS_MAX_QUEUE_SIZE` | `64` | Max queued messages per connection |
+| `WS_PING_INTERVAL` | `20` | Ping interval (seconds) |
+| `WS_PING_TIMEOUT` | `10` | Ping timeout (seconds) |
 | `MIN_REACTION_MS` | `80` | Minimum reaction time (ms) |
 | `MAX_LATENCY_SEC` | `10` | Maximum network latency tolerance (s) |
 | `MAX_REACTION_MS` | `30000` | Maximum reaction time (ms) |

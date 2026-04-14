@@ -4,32 +4,25 @@ Configuration settings for the CHRONO-BUZZ buzzer system.
 All settings can be overridden via environment variables.
 Production deployments MUST set security-critical variables.
 
-Supports .env file in the backend directory or project root.
+Supports .env files in both project root and backend directory.
 """
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load .env file from backend directory or project root
-_env_paths = [
-    Path(__file__).parent / ".env",  # backend/.env
-    Path(__file__).parent.parent / ".env",  # project root .env
-]
-for _env_path in _env_paths:
-    if _env_path.exists():
-        load_dotenv(_env_path)
-        break
+# Load root .env first, then backend/.env to allow backend-specific overrides.
+_root_env_path = Path(__file__).parent.parent / ".env"
+_backend_env_path = Path(__file__).parent / ".env"
+
+if _root_env_path.exists():
+    load_dotenv(_root_env_path)
+
+if _backend_env_path.exists():
+    load_dotenv(_backend_env_path, override=True)
+
 from typing import Optional
 from dataclasses import dataclass, field
-
-
-def _get_bool_env(key: str, default: bool) -> bool:
-    """Parse boolean from environment variable."""
-    val = os.getenv(key)
-    if val is None:
-        return default
-    return val.lower() in ("true", "1", "yes", "on")
 
 
 def _get_int_env(key: str, default: int) -> int:

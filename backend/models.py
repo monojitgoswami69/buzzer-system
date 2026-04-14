@@ -3,7 +3,7 @@ Data models for the CHRONO-BUZZ buzzer system.
 
 Uses Pydantic for validation and serialization.
 """
-from datetime import datetime, timezone
+import re
 from enum import Enum
 from typing import Optional
 from pydantic import BaseModel, Field, field_validator
@@ -52,7 +52,6 @@ class ClientInfo(BaseModel):
     def sanitize_team_name(cls, v: str) -> str:
         """Remove potentially dangerous characters from team name."""
         # Strip HTML/script tags and limit characters
-        import re
         sanitized = re.sub(r'[<>"\'\\/]', '', v)
         return sanitized.strip()[:100]
 

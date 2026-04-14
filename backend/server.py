@@ -19,11 +19,19 @@ from .websocket_handler import WebSocketHandler
 
 def setup_logging() -> None:
     """Configure structured logging."""
+    level_name = config.log.level.upper()
+    level = getattr(logging, level_name, logging.INFO)
+
     logging.basicConfig(
-        level=getattr(logging, config.log.level.upper()),
+        level=level,
         format=config.log.format,
         datefmt=config.log.date_format
     )
+
+    if not hasattr(logging, level_name):
+        logging.getLogger(__name__).warning(
+            f"Invalid LOG_LEVEL '{config.log.level}', defaulting to INFO"
+        )
 
 
 def try_enable_uvloop() -> bool:

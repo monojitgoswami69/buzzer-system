@@ -7,7 +7,6 @@ Features:
 - Secure credential validation
 - Token refresh capability
 """
-import hashlib
 import hmac
 import secrets
 import time
@@ -246,15 +245,6 @@ class AuthManager:
     
     def _cleanup_revoked_tokens(self) -> None:
         """Remove expired tokens from revocation list."""
-        now = time.time()
-        valid_revoked = set()
-        
-        for jti in self._revoked_tokens:
-            # Keep tokens that might still be valid
-            # In practice, you'd need to store expiration with each jti
-            # This is a simplified version
-            pass
-        
         # For now, just clear if too many (simple approach)
         # Production should use Redis with TTL
         if len(self._revoked_tokens) > self._token_cleanup_threshold:

@@ -23,9 +23,19 @@ Environment Variables (required for production):
 Optional Environment Variables:
     BUZZER_HOST         - Bind address (default: 0.0.0.0)
     BUZZER_PORT         - WebSocket port (default: 8765)
-    HEALTH_PORT         - Health check HTTP port (default: 8080)
+    PORT                - Platform port fallback (default: 8765)
+    HEALTH_PORT         - Reserved compatibility setting (default: 8080)
+    WS_MAX_MESSAGE_SIZE - WebSocket max message size in bytes (default: 2048)
+    WS_MAX_QUEUE_SIZE   - WebSocket max queued messages per connection (default: 64)
+    WS_PING_INTERVAL    - WebSocket ping interval in seconds (default: 20)
+    WS_PING_TIMEOUT     - WebSocket ping timeout in seconds (default: 10)
     MIN_REACTION_MS     - Minimum valid reaction time (default: 80)
     MAX_LATENCY_SEC     - Maximum network latency tolerance (default: 10)
+    MAX_REACTION_MS     - Maximum valid reaction time (default: 30000)
+    CLOCK_SKEW_SEC      - Allowed client/server clock skew in seconds (default: 1)
+    JWT_EXPIRATION_HOURS- Admin JWT lifetime in hours (default: 24)
+    MAX_BUZZ_ATTEMPTS   - Buzz attempts per minute per client (default: 30)
+    MAX_LOGIN_ATTEMPTS  - Login attempts per minute per IP (default: 5)
     LOG_LEVEL           - Logging level (default: INFO)
 """
 

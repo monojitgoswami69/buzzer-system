@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-outline-variant;
+  }
+
+  body {
+    @apply bg-white text-on-surface antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  /* Custom scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+  }
+
+  /* Buzzer button sizes */
+  .buzzer-button {
+    @apply rounded-full transition-all duration-200 flex items-center justify-center font-black tracking-[0.1em];
+    width: 180px;
+    height: 180px;
+    font-size: 1.5rem;
+  }
+
+  @screen md {
+    .buzzer-button {
+      width: 200px;
+      height: 200px;
+      font-size: 1.75rem;
+    }
+  }
+
+  @screen lg {
+    .buzzer-button {
+      width: 240px;
+      height: 240px;
+      font-size: 2rem;
+    }
+  }
+
+  @screen xl {
+    .buzzer-button {
+      width: 280px;
+      height: 280px;
+      font-size: 2.25rem;
+    }
+  }
+
+  .buzzer-button:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .buzzer-enabled {
+    animation: pulse-glow 2s infinite;
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(0, 109, 74, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(0, 109, 74, 0.6);
+  }
+}

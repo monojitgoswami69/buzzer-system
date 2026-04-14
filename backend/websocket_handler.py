@@ -4,7 +4,6 @@ WebSocket connection handler for CHRONO-BUZZ.
 Routes incoming messages to appropriate handlers and manages connection lifecycle.
 """
 import logging
-from typing import Optional
 
 import orjson
 import websockets
@@ -19,7 +18,6 @@ from .models import (
     AdminLoginMessage,
     RegisterAdminMessage,
     BuzzMessage,
-    AdminCommandMessage,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,16 +43,24 @@ class WebSocketHandler:
             websocket: The WebSocket connection to handle
         """
         client_ip = self._get_client_ip(websocket)
-        is_participant = False
         
         try:
             async for raw_message in websocket:
                 try:
                     data = orjson.loads(raw_message)
+
+                    if not isinstance(data, dict):
+                        await self.messages.send_error(
+                            websocket,
+                            "INVALID_MESSAGE_FORMAT",
+                            "Message payload must be a JSON object"
+                        )
+                        continue
+
                     msg_type = data.get("type")
                     
                     if msg_type == "register_client":
-                        is_participant = await self._handle_register_client(websocket, data)
+                        await self._handle_register_client(websocket, data)
                     
                     elif msg_type == "admin_login":
                         await self._handle_admin_login(websocket, data, client_ip)
@@ -128,7 +134,7 @@ class WebSocketHandler:
             # Fall back to direct connection
             if websocket.remote_address:
                 return str(websocket.remote_address[0])
-        except:
+        except Exception:
             pass
         return "unknown"
     
