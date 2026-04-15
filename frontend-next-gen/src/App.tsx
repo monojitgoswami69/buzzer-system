@@ -420,6 +420,17 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleBuzz]);
 
+  useEffect(() => {
+    const handleDragStart = (event: DragEvent) => {
+      if (event.target instanceof HTMLImageElement) {
+        event.preventDefault();
+      }
+    };
+
+    document.addEventListener('dragstart', handleDragStart);
+    return () => document.removeEventListener('dragstart', handleDragStart);
+  }, []);
+
   const particles = useMemo(
     () =>
       Array.from({ length: 30 }).map((_, index) => {

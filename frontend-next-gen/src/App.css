@@ -39,6 +39,13 @@ body {
     height: 100%;
 }
 
+img {
+    -webkit-user-drag: none;
+    user-drag: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
 body::before {
     content: '';
     position: absolute;
