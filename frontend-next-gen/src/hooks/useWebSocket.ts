@@ -43,7 +43,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
     shouldReconnectRef.current = autoReconnect;
   }, [autoReconnect]);
 
-  const connect = useCallback(() => {
+  const connect = useCallback(function connectSocket() {
     if (
       wsRef.current?.readyState === WebSocket.CONNECTING ||
       wsRef.current?.readyState === WebSocket.OPEN
@@ -85,7 +85,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
 
       if (shouldReconnectRef.current && wsRef.current === ws) {
         reconnectTimeoutRef.current = setTimeout(() => {
-          connect();
+          connectSocket();
         }, config.reconnectDelay);
       }
     };

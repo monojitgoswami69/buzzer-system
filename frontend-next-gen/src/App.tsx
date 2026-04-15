@@ -40,6 +40,11 @@ function formatReactionTime(ms: number): string {
   return ms.toFixed(1);
 }
 
+function pseudoRandom(seed: number): number {
+  const value = Math.sin(seed) * 10000;
+  return value - Math.floor(value);
+}
+
 function ScaledText({ text, maxFontSizeRem = 1.4, minFontSizeRem = 0.6 }: { text: string, maxFontSizeRem?: number, minFontSizeRem?: number }) {
   const containerRef = useRef<HTMLSpanElement>(null);
 
@@ -64,7 +69,7 @@ function ScaledText({ text, maxFontSizeRem = 1.4, minFontSizeRem = 0.6 }: { text
 }
 
 function App() {
-  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
 
   const [draftTeamName, setDraftTeamName] = useState('');
   const [lockedTeamName, setLockedTeamName] = useState('');
@@ -87,6 +92,7 @@ function App() {
   const [pendingBuzz, setPendingBuzz] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isEnabling, setIsEnabling] = useState(false);
+  const [isRoundArmed, setIsRoundArmed] = useState(false);
   const [buzzMessage, setBuzzMessage] = useState<string | null>(null);
 
   const challengeRef = useRef<string | null>(null);
@@ -98,6 +104,7 @@ function App() {
   const clearBuzzCycleRefs = useCallback(() => {
     challengeRef.current = null;
     clientReceivedAtRef.current = null;
+    setIsRoundArmed(false);
     setHasBuzzed(false);
     setPendingBuzz(false);
     setIsAnimating(false);
@@ -147,9 +154,11 @@ function App() {
         }
         case 'buzzer_enabled': {
           setBuzzerStatus('enabled');
-          challengeRef.current = message.challenge ?? null;
+          const challenge = message.challenge ?? null;
+          challengeRef.current = challenge;
           // Use local receive timestamp for fairness and backend latency validation.
           clientReceivedAtRef.current = getCurrentTimestamp();
+          setIsRoundArmed(challenge !== null);
           setHasBuzzed(false);
           setPendingBuzz(false);
           setIsAnimating(false);
@@ -260,7 +269,6 @@ function App() {
   });
 
   useEffect(() => {
-    setConnectionStatus('connecting');
     connect();
   }, [connect]);
 
@@ -315,8 +323,7 @@ function App() {
     buzzerStatus === 'enabled' &&
     !hasBuzzed &&
     !pendingBuzz &&
-    challengeRef.current !== null &&
-    clientReceivedAtRef.current !== null;
+    isRoundArmed;
 
   const buzzerDisabled = !isBuzzAllowed;
 
@@ -416,11 +423,12 @@ function App() {
   const particles = useMemo(
     () =>
       Array.from({ length: 30 }).map((_, index) => {
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 50 + Math.random() * 100;
-        const size = Math.random() * 4 + 2;
-        const duration = 2 + Math.random() * 3;
-        const delay = Math.random() * 2;
+        const seed = index + 1;
+        const angle = pseudoRandom(seed * 11.73) * Math.PI * 2;
+        const distance = 50 + pseudoRandom(seed * 23.91) * 100;
+        const size = pseudoRandom(seed * 37.19) * 4 + 2;
+        const duration = 2 + pseudoRandom(seed * 41.53) * 3;
+        const delay = pseudoRandom(seed * 53.11) * 2;
 
         return {
           id: index,
