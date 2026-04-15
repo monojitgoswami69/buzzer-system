@@ -499,7 +499,7 @@ body::before {
     font-size: 3.5rem;
     letter-spacing: 5px;
     margin-top: 0;
-    margin-bottom: 3rem;
+    margin-bottom: 2rem;
     text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
 }
 
@@ -507,13 +507,14 @@ body::before {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2rem;
+    gap: 1.2rem;
 }
 
 .login-container input {
     font-family: 'Knights Quest', 'Cinzel', serif;
-    font-size: 2rem;
-    padding: 1rem 0.5rem;
+    font-size: 1.55rem;
+    line-height: 1;
+    padding: 0.55rem 0.5rem;
     width: 100%;
     min-width: unset; /* Removed min-width to fit middle column */
     background: transparent;
@@ -654,10 +655,11 @@ body::before {
 /* Lists */
 
 .warriors-list, .timeline-list {
+    --list-gap: 1.2rem;
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 1.2rem;
+    gap: var(--list-gap);
     padding: 0;
     margin: 0;
     flex: 1;
@@ -681,14 +683,26 @@ body::before {
     line-height: 1;
     color: var(--ink-dark);
     position: relative;
-    border-bottom: 1px dashed rgba(80, 40, 20, 0.4); /* subtle line between items */
+}
+
+.warrior-item:not(:last-child)::after,
+.timeline-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: calc(100% + (var(--list-gap) / 2));
+    height: 1px;
+    background: rgba(80, 40, 20, 0.4);
+    transform: translateY(-50%);
+    pointer-events: none;
 }
 
 /* Center align warriors, keep timeline items spaced out */
 
 .warrior-item {
     justify-content: center;
-    overflow: hidden;
+    overflow: visible;
     padding: 0.5rem 10px;
 }
 
@@ -717,11 +731,6 @@ body::before {
 .timeline-item.timeline-empty .team-name {
     direction: ltr;
     text-align: center;
-}
-
-/* Remove bottom border from last item */
-.warrior-item:last-child, .timeline-item:last-child {
-    border-bottom: none;
 }
 
 /* Highlight the current user's team with a subtle tint */

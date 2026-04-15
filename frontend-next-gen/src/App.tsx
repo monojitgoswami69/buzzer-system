@@ -81,7 +81,7 @@ function App() {
   const [adminPassword, setAdminPassword] = useState('');
   const adminTokenRef = useRef<string | null>(null);
 
-  const isAdminRoute = new URLSearchParams(window.location.search).has('admin');
+  const isAdminRoute = new URLSearchParams(window.location.search).get('admin') === 'trustmebro';
 
   const [buzzerStatus, setBuzzerStatus] = useState<BuzzerStatus>('disabled');
   const [connectedClients, setConnectedClients] = useState<ConnectedClient[]>([]);
