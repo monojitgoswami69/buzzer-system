@@ -4,6 +4,7 @@ import { useWebSocket } from './hooks/useWebSocket';
 import type {
   BuzzerStatus,
   BuzzResult,
+  BuzzRejectedCode,
   ConnectedClient,
   ConnectionStatus,
   ServerMessage,
@@ -11,6 +12,21 @@ import type {
 import './App.css';
 
 const MID_ROUND_ENTRY_MESSAGE = "you aren't allowed to enter mid-round";
+
+function mapBuzzRejection(code: BuzzRejectedCode, reason: string): string {
+  switch (code) {
+    case 'TIMESTAMP_TOO_LATE':
+      return 'Your enable signal arrived too late for this round. Try the next round.';
+    case 'TIMESTAMP_BEFORE_ENABLE':
+      return 'Clock mismatch detected. Please refresh and try again.';
+    case 'RATE_LIMITED':
+      return 'Too many buzz attempts. Please wait a moment.';
+    case 'INVALID_CHALLENGE':
+      return 'Round token expired. Wait for the next enable signal.';
+    default:
+      return reason || 'Buzz rejected. Please try again next round.';
+  }
+}
 
 function getCurrentTimestamp(): number {
   return Date.now() / 1000;
@@ -55,6 +71,13 @@ function App() {
   const [isJoined, setIsJoined] = useState(false);
   const [entryMessage, setEntryMessage] = useState<string | null>(null);
 
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const adminTokenRef = useRef<string | null>(null);
+
+  const isAdminRoute = new URLSearchParams(window.location.search).has('admin');
+
   const [buzzerStatus, setBuzzerStatus] = useState<BuzzerStatus>('disabled');
   const [connectedClients, setConnectedClients] = useState<ConnectedClient[]>([]);
   const [connectedCount, setConnectedCount] = useState(0);
@@ -64,6 +87,7 @@ function App() {
   const [pendingBuzz, setPendingBuzz] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isEnabling, setIsEnabling] = useState(false);
+  const [buzzMessage, setBuzzMessage] = useState<string | null>(null);
 
   const challengeRef = useRef<string | null>(null);
   const clientReceivedAtRef = useRef<number | null>(null);
@@ -77,6 +101,7 @@ function App() {
     setHasBuzzed(false);
     setPendingBuzz(false);
     setIsAnimating(false);
+    setBuzzMessage(null);
   }, []);
 
   const handleMessage = useCallback(
@@ -123,10 +148,12 @@ function App() {
         case 'buzzer_enabled': {
           setBuzzerStatus('enabled');
           challengeRef.current = message.challenge ?? null;
-          clientReceivedAtRef.current = message.enable_timestamp;
+          // Use local receive timestamp for fairness and backend latency validation.
+          clientReceivedAtRef.current = getCurrentTimestamp();
           setHasBuzzed(false);
           setPendingBuzz(false);
           setIsAnimating(false);
+          setBuzzMessage(null);
 
           setIsEnabling(true);
           if (enablingAnimationTimerRef.current) {
@@ -150,7 +177,7 @@ function App() {
           setBuzzerStatus('unavailable');
           clearBuzzCycleRefs();
           setIsEnabling(false);
-          if (!isJoined) {
+          if (!isJoined && !isAdminRoute) {
             setEntryMessage(MID_ROUND_ENTRY_MESSAGE);
           }
           break;
@@ -158,6 +185,7 @@ function App() {
         case 'buzz_accepted': {
           setHasBuzzed(true);
           setPendingBuzz(false);
+          setBuzzMessage(null);
           setIsAnimating(true);
 
           if (clickAnimationTimerRef.current) {
@@ -170,10 +198,31 @@ function App() {
         }
         case 'buzz_rejected': {
           setPendingBuzz(false);
+          setBuzzMessage(mapBuzzRejection(message.code, message.reason));
+          break;
+        }
+        case 'admin_login_success': {
+          adminTokenRef.current = message.token;
+          setIsAdminAuthenticated(true);
+          setEntryMessage(null);
+          break;
+        }
+        case 'admin_login_failed': {
+          setEntryMessage(message.message || 'Invalid credentials');
+          setIsAdminAuthenticated(false);
+          adminTokenRef.current = null;
           break;
         }
         case 'error': {
-          if (message.code === 'NAME_CHANGE_NOT_ALLOWED') {
+          if (
+            message.code === 'TOKEN_INVALID_OR_EXPIRED' ||
+            message.code === 'AUTH_FAILED' ||
+            message.code === 'TOKEN_REQUIRED'
+          ) {
+            setIsAdminAuthenticated(false);
+            adminTokenRef.current = null;
+            setEntryMessage(message.message || 'Session expired. Please log in again.');
+          } else if (message.code === 'NAME_CHANGE_NOT_ALLOWED') {
             setIsJoined(false);
             setLockedTeamName('');
             setBuzzerStatus('unavailable');
@@ -187,7 +236,7 @@ function App() {
           break;
       }
     },
-    [clearBuzzCycleRefs, isJoined]
+    [clearBuzzCycleRefs, isJoined, isAdminRoute]
   );
 
   const handleConnect = useCallback(() => {
@@ -217,12 +266,21 @@ function App() {
 
   useEffect(() => {
     if (connectionStatus === 'connected') {
-      send({
-        type: 'register_client',
-        timestamp: getCurrentTimestamp(),
-      });
+      if (!isAdminRoute) {
+        send({
+          type: 'register_client',
+          timestamp: getCurrentTimestamp(),
+        });
+      } else if (isAdminAuthenticated && adminUsername && adminPassword) {
+        // Re-authenticate silently on reconnect
+        send({
+          type: 'admin_login',
+          username: adminUsername,
+          password: adminPassword,
+        });
+      }
     }
-  }, [connectionStatus, send]);
+  }, [connectionStatus, send, isAdminRoute, isAdminAuthenticated, adminUsername, adminPassword]);
 
   useEffect(() => {
     return () => {
@@ -261,6 +319,34 @@ function App() {
     clientReceivedAtRef.current !== null;
 
   const buzzerDisabled = !isBuzzAllowed;
+
+  const handleAdminLogin = useCallback(
+    (event: React.FormEvent) => {
+      event.preventDefault();
+      if (connectionStatus !== 'connected') {
+        setEntryMessage('Connecting to server...');
+        return;
+      }
+      send({
+        type: 'admin_login',
+        username: adminUsername,
+        password: adminPassword,
+      });
+      setEntryMessage('Logging in...');
+    },
+    [connectionStatus, adminUsername, adminPassword, send]
+  );
+
+  const handleAdminAction = useCallback(
+    (actionType: 'enable_buzzer' | 'disable_buzzer' | 'reset_timeline') => {
+      if (!adminTokenRef.current || connectionStatus !== 'connected') return;
+      send({
+        type: actionType,
+        token: adminTokenRef.current,
+      });
+    },
+    [send, connectionStatus]
+  );
 
   const handleJoin = useCallback(
     (event: React.FormEvent) => {
@@ -413,7 +499,184 @@ function App() {
             {connectionLabel}
           </div>
 
-          {!isJoined ? (
+          {isAdminRoute ? (
+            !isAdminAuthenticated ? (
+              <div className="login-container">
+                <h2>ADMIN COMMAND</h2>
+                <form onSubmit={handleAdminLogin}>
+                  <input
+                    type="text"
+                    value={adminUsername}
+                    onChange={(event) => setAdminUsername(event.target.value)}
+                    placeholder="USERNAME"
+                    required
+                    autoFocus
+                  />
+                  <input
+                    type="password"
+                    value={adminPassword}
+                    onChange={(event) => setAdminPassword(event.target.value)}
+                    placeholder="PASSWORD"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className="join-button"
+                    disabled={connectionStatus !== 'connected'}
+                  >
+                    LOGIN
+                  </button>
+                </form>
+                <p className="entry-message">
+                  {entryMessage ?? (connectionStatus === 'connected' ? '' : 'Connecting to server...')}
+                </p>
+              </div>
+            ) : (
+              <div className="admin-controls" style={{ display: 'flex', flexDirection: 'column', gap: '2rem', width: '100%', maxWidth: '440px', margin: 'auto', alignItems: 'center' }}>
+                <h2 style={{ fontFamily: '"Norse", "Cinzel", serif', letterSpacing: '5px', fontSize: '2.5rem', margin: 0, marginBottom: '1rem', textShadow: '2px 2px 4px rgba(0,0,0,0.5)', color: 'var(--paper-light)', textAlign: 'center' }}>
+                  {buzzerStatus === 'enabled' ? 'BATTLE IS ACTIVE' : 'BATTLE PAUSED'}
+                </h2>
+                
+                <button
+                  type="button"
+                  aria-label={buzzerStatus === 'enabled' ? "Disable Buzzer" : "Enable Buzzer"}
+                  onClick={() => handleAdminAction(buzzerStatus === 'enabled' ? 'disable_buzzer' : 'enable_buzzer')}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    transition: 'transform 0.1s, filter 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
+                    position: 'relative',
+                    width: '100%',
+                    filter: buzzerStatus === 'enabled' ? 'drop-shadow(0 0 20px rgba(0, 255, 0, 0.5))' : 'drop-shadow(0 0 20px rgba(255, 0, 0, 0.5))'
+                  }}
+                  onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.98)'}
+                  onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                  onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                >
+                  {/* Disabled state base (Red) */}
+                  <div style={{ position: 'relative' }}>
+                    <img src="/disable_button.png" alt="Disabled Base" style={{ width: '100%', display: 'block' }} />
+                    <div style={{
+                      position: 'absolute', top: '-2%', left: 0, width: '100%', height: '100%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
+                      fontFamily: '"Norse", "Cinzel", serif', color: '#ffecd4', fontSize: '2.6rem', fontWeight: 'bold',
+                      paddingLeft: '16%', letterSpacing: '5px',
+                      textShadow: '2px 2px 4px rgba(0, 0, 0, 0.6)'
+                    }}>
+                      DISABLED
+                    </div>
+                  </div>
+                  
+                  {/* Enabled state base (Green) wiping over the Red base as the ruby slides */}
+                  <div style={{
+                    position: 'absolute',
+                    top: 0, left: 0, width: '100%', height: '100%',
+                    clipPath: buzzerStatus === 'enabled' ? 'inset(0 0 0 0)' : 'inset(0 100% 0 0)',
+                    transition: 'clip-path 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
+                  }}>
+                    <img src="/enable_button.png" alt="Enabled Base" style={{ width: '100%', display: 'block' }} />
+                    <div style={{
+                      position: 'absolute', top: '-2%', left: 0, width: '100%', height: '100%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
+                      fontFamily: '"Norse", "Cinzel", serif', color: '#ffecd4', fontSize: '2.6rem', fontWeight: 'bold',
+                      paddingRight: '16%', letterSpacing: '5px',
+                      textShadow: '2px 2px 4px rgba(0, 0, 0, 0.6)'
+                    }}>
+                      ENABLED
+                    </div>
+                  </div>
+
+                  {/* Sliding and Animating Gem Container */}
+                  <div style={{
+                    position: 'absolute',
+                    height: '130%',
+                    top: '-15%',
+                    left: buzzerStatus === 'enabled' ? '90%' : '10%',
+                    transform: 'translateX(-50%)',
+                    transition: 'left 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
+                    pointerEvents: 'none',
+                    aspectRatio: '1 / 1'
+                  }}>
+                    {/* Rotating Inner Container */}
+                    <div style={{
+                      position: 'relative',
+                      width: '100%',
+                      height: '100%',
+                      transform: buzzerStatus === 'enabled' ? 'rotate(360deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
+                    }}>
+                      <img 
+                        src="/ruby.png" 
+                        alt="Ruby" 
+                        style={{ 
+                          position: 'absolute',
+                          top: 0, left: 0,
+                          width: '100%', height: '100%',
+                          opacity: buzzerStatus === 'enabled' ? 0 : 1,
+                          transition: 'opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
+                          filter: 'drop-shadow(0 0 10px rgba(255, 215, 0, 0.8)) drop-shadow(0 0 30px rgba(255, 215, 0, 0.6))' 
+                        }} 
+                      />
+                      <img 
+                        src="/emerald.png" 
+                        alt="Emerald" 
+                        style={{ 
+                          position: 'absolute',
+                          top: 0, left: 0,
+                          width: '100%', height: '100%',
+                          opacity: buzzerStatus === 'enabled' ? 1 : 0,
+                          transition: 'opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
+                          filter: 'drop-shadow(0 0 10px rgba(255, 215, 0, 0.8)) drop-shadow(0 0 30px rgba(255, 215, 0, 0.6))' 
+                        }} 
+                      />
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="Reset Timeline"
+                  onClick={() => handleAdminAction('reset_timeline')}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    transition: 'transform 0.1s, filter 0.2s ease-in-out',
+                    width: '100%',
+                    filter: 'drop-shadow(0 0 15px rgba(200, 220, 255, 0.4))'
+                  }}
+                  onMouseDown={(e) => {
+                    e.currentTarget.style.transform = 'scale(0.98)';
+                    e.currentTarget.style.filter = 'drop-shadow(0 0 25px rgba(200, 220, 255, 0.8))';
+                  }}
+                  onMouseUp={(e) => {
+                    e.currentTarget.style.transform = 'scale(1)';
+                    e.currentTarget.style.filter = 'drop-shadow(0 0 15px rgba(200, 220, 255, 0.4))';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'scale(1)';
+                    e.currentTarget.style.filter = 'drop-shadow(0 0 15px rgba(200, 220, 255, 0.4))';
+                  }}
+                >
+                  <div style={{ position: 'relative' }}>
+                    <img src="/reset_button.png" alt="Reset Timeline" style={{ width: '100%', display: 'block' }} />
+                    <div style={{
+                      position: 'absolute', top: '-2%', left: 0, width: '100%', height: '100%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
+                      fontFamily: '"Norse", "Cinzel", serif', color: '#ffecd4', fontSize: '2.3rem', fontWeight: 'bold',
+                      letterSpacing: '5px',
+                      textShadow: '2px 2px 4px rgba(0, 0, 0, 0.6)'
+                    }}>
+                      RESET TIMELINE
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )
+          ) : !isJoined ? (
             <div className="login-container">
               <h2>ENTER THE MAHAYUDH</h2>
               <form onSubmit={handleJoin}>
@@ -490,6 +753,7 @@ function App() {
                 </button>
               </div>
               <div className="helper-text">Click the shield or press Space to strike</div>
+              {buzzMessage ? <div className="helper-text">{buzzMessage}</div> : null}
             </>
           )}
         </div>

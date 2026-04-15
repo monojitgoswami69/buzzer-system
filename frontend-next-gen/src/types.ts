@@ -52,9 +52,22 @@ export interface BuzzAccepted {
   type: 'buzz_accepted';
 }
 
+export type BuzzRejectedCode =
+  | 'NOT_ENABLED'
+  | 'UNAVAILABLE'
+  | 'ANONYMOUS_NOT_ALLOWED'
+  | 'ALREADY_BUZZED'
+  | 'INVALID_CHALLENGE'
+  | 'INVALID_TIMESTAMP'
+  | 'TIMESTAMP_BEFORE_ENABLE'
+  | 'TIMESTAMP_TOO_LATE'
+  | 'TIMESTAMP_ORDER_INVALID'
+  | 'RATE_LIMITED'
+  | string;
+
 export interface BuzzRejected {
   type: 'buzz_rejected';
-  code: string;
+  code: BuzzRejectedCode;
   reason: string;
 }
 
@@ -67,18 +80,6 @@ export interface ErrorMessage {
 export interface Pong {
   type: 'pong';
 }
-
-export type ServerMessage =
-  | RegistrationBootstrap
-  | ConnectedClientsUpdate
-  | BuzzTimelineUpdate
-  | BuzzerEnabled
-  | BuzzerDisabled
-  | BuzzerUnavailable
-  | BuzzAccepted
-  | BuzzRejected
-  | ErrorMessage
-  | Pong;
 
 export interface RegisterClient {
   type: 'register_client';
@@ -101,4 +102,42 @@ export interface Ping {
   type: 'ping';
 }
 
-export type ClientMessage = RegisterClient | SetName | BuzzMessage | Ping;
+// Admin Commands
+export interface AdminLogin {
+  type: 'admin_login';
+  username: string;
+  password?: string;
+  token?: string;
+}
+
+export interface AdminAction {
+  type: 'enable_buzzer' | 'disable_buzzer' | 'reset_timeline';
+  token: string;
+}
+
+export type ClientMessage = RegisterClient | SetName | BuzzMessage | Ping | AdminLogin | AdminAction;
+
+// Admin Server Messages
+export interface AdminLoginSuccess {
+  type: 'admin_login_success';
+  token: string;
+}
+
+export interface AdminLoginFailed {
+  type: 'admin_login_failed';
+  message: string;
+}
+
+export type ServerMessage =
+  | RegistrationBootstrap
+  | ConnectedClientsUpdate
+  | BuzzTimelineUpdate
+  | BuzzerEnabled
+  | BuzzerDisabled
+  | BuzzerUnavailable
+  | BuzzAccepted
+  | BuzzRejected
+  | ErrorMessage
+  | AdminLoginSuccess
+  | AdminLoginFailed
+  | Pong;

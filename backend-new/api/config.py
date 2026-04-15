@@ -108,30 +108,22 @@ class SecurityConfig:
 @dataclass(frozen=True)
 class ParticipantConfig:
     anonymous_name: str = field(default_factory=lambda: os.getenv("ANONYMOUS_NAME", "Anonymous"))
-    max_team_name_len: int = field(default_factory=lambda: _get_int_env("TEAM_NAME_MAX_LEN", 100))
+    max_team_name_len: int = field(default_factory=lambda: _get_int_env("TEAM_NAME_MAX_LEN", 30))
     name_debounce_ms: int = field(default_factory=lambda: _get_int_env("NAME_DEBOUNCE_MS", 100))
 
 
 @dataclass(frozen=True)
 class BuzzerConfig:
     clock_skew_tolerance_sec: float = field(default_factory=lambda: _get_float_env("CLOCK_SKEW_SEC", 1.0))
-    min_reaction_time_ms: float = field(default_factory=lambda: _get_float_env("MIN_REACTION_MS", 80.0))
     max_latency_tolerance_sec: float = field(default_factory=lambda: _get_float_env("MAX_LATENCY_SEC", 10.0))
-    max_reaction_time_ms: float = field(default_factory=lambda: _get_float_env("MAX_REACTION_MS", 30000.0))
     challenge_bytes: int = field(default_factory=lambda: _get_int_env("CHALLENGE_BYTES", 32))
 
     def validate(self) -> list[str]:
         errors: list[str] = []
         if self.clock_skew_tolerance_sec < 0:
             errors.append("CLOCK_SKEW_SEC must be >= 0")
-        if self.min_reaction_time_ms < 0:
-            errors.append("MIN_REACTION_MS must be >= 0")
         if self.max_latency_tolerance_sec < 0:
             errors.append("MAX_LATENCY_SEC must be >= 0")
-        if self.max_reaction_time_ms <= 0:
-            errors.append("MAX_REACTION_MS must be > 0")
-        elif self.max_reaction_time_ms < self.min_reaction_time_ms:
-            errors.append("MAX_REACTION_MS must be >= MIN_REACTION_MS")
         if self.challenge_bytes < 16:
             errors.append("CHALLENGE_BYTES must be >= 16")
         return errors

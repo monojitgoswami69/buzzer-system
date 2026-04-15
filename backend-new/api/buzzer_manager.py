@@ -322,20 +322,6 @@ class BuzzerManager:
                 )
 
             reaction_time_ms = (buzzed_at - client_received_at) * 1000.0
-            if reaction_time_ms < config.buzzer.min_reaction_time_ms:
-                return BuzzOutcome(
-                    accepted=False,
-                    code="REACTION_TIME_TOO_FAST",
-                    reason="Reaction time is below the minimum allowed threshold",
-                )
-
-            if reaction_time_ms > config.buzzer.max_reaction_time_ms:
-                return BuzzOutcome(
-                    accepted=False,
-                    code="REACTION_TIME_TOO_LONG",
-                    reason="Reaction time exceeds the maximum allowed threshold",
-                )
-
             entry = TimelineEntry(
                 client_id=participant.client_id,
                 team_name=participant.team_name,

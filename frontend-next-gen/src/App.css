@@ -21,10 +21,14 @@ html, body, #root {
 }
 
 body {
+    background-color: #63303c; /* Dark fallback to prevent white flash */
     display: flex;
     justify-content: center;
     align-items: center;
     position: relative;
+    z-index: 0;
+    isolation: isolate;
+    font-family: 'Cinzel', serif;
 }
 
 #root {
@@ -47,7 +51,7 @@ body::before {
     background-position: center;
     background-repeat: no-repeat;
     filter: blur(3px);
-    z-index: -1;
+    z-index: -2;
     transform: scale(1.05);
 }
 
@@ -59,6 +63,8 @@ body::before {
     flex-direction: row;
     box-sizing: border-box;
     padding: 1rem;
+    z-index: 0;
+    isolation: isolate;
 }
 
 #backdrop-container::before {
@@ -570,24 +576,6 @@ body::before {
     text-align: center;
 }
 
-.buzzer-toggle-control {
-    font-family: 'Norse', 'Cinzel', serif;
-    font-size: 1.1rem;
-    letter-spacing: 1px;
-    color: var(--ink-dark);
-    background: rgba(255, 255, 255, 0.15);
-    border: 1px solid rgba(27, 18, 12, 0.35);
-    border-radius: 4px;
-    padding: 0.5rem 1rem;
-    margin-top: 0.25rem;
-    margin-bottom: 0.5rem;
-    cursor: pointer;
-}
-
-.buzzer-toggle-control:hover {
-    background: rgba(255, 255, 255, 0.22);
-}
-
 #right-col {
     width: 25%;
 }
@@ -607,10 +595,6 @@ body::before {
 
 * { 
     box-sizing: border-box; 
-}
-
-body {
-    font-family: 'Cinzel', serif;
 }
 
 /* Scrollbar styles to look ancient */
