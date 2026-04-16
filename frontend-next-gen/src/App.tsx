@@ -12,6 +12,46 @@ import type {
 import './App.css';
 
 const MID_ROUND_ENTRY_MESSAGE = "you aren't allowed to enter mid-round";
+const CLIENT_TEAM_NAME_STORAGE_KEY = 'buzzer_client_team_name';
+const ADMIN_USERNAME_STORAGE_KEY = 'buzzer_admin_username';
+const ADMIN_PASSWORD_STORAGE_KEY = 'buzzer_admin_password';
+
+function readStoredAdminCredentials(): { username: string; password: string } {
+  try {
+    return {
+      username: localStorage.getItem(ADMIN_USERNAME_STORAGE_KEY) ?? '',
+      password: localStorage.getItem(ADMIN_PASSWORD_STORAGE_KEY) ?? '',
+    };
+  } catch {
+    return { username: '', password: '' };
+  }
+}
+
+function writeStoredAdminCredentials(username: string, password: string): void {
+  try {
+    localStorage.setItem(ADMIN_USERNAME_STORAGE_KEY, username);
+    localStorage.setItem(ADMIN_PASSWORD_STORAGE_KEY, password);
+  } catch {
+    // Ignore browser storage restrictions and continue normal login flow.
+  }
+}
+
+function readStoredClientTeamName(): string {
+  try {
+    const teamName = localStorage.getItem(CLIENT_TEAM_NAME_STORAGE_KEY) ?? '';
+    return teamName.toUpperCase().trim().slice(0, config.maxTeamNameLength);
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredClientTeamName(teamName: string): void {
+  try {
+    localStorage.setItem(CLIENT_TEAM_NAME_STORAGE_KEY, teamName);
+  } catch {
+    // Ignore browser storage restrictions and continue normal join flow.
+  }
+}
 
 function mapBuzzRejection(code: BuzzRejectedCode, reason: string): string {
   switch (code) {
@@ -69,16 +109,20 @@ function ScaledText({ text, maxFontSizeRem = 1.4, minFontSizeRem = 0.6 }: { text
 }
 
 function App() {
+  const storedAdminCredentialsRef = useRef(readStoredAdminCredentials());
+
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
 
-  const [draftTeamName, setDraftTeamName] = useState('');
+  const [draftTeamName, setDraftTeamName] = useState(() => readStoredClientTeamName());
   const [lockedTeamName, setLockedTeamName] = useState('');
   const [isJoined, setIsJoined] = useState(false);
   const [entryMessage, setEntryMessage] = useState<string | null>(null);
 
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
-  const [adminUsername, setAdminUsername] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
+  const [adminUsername, setAdminUsername] = useState(storedAdminCredentialsRef.current.username);
+  const [adminPassword, setAdminPassword] = useState(storedAdminCredentialsRef.current.password);
+  const adminUsernameRef = useRef(storedAdminCredentialsRef.current.username);
+  const adminPasswordRef = useRef(storedAdminCredentialsRef.current.password);
   const adminTokenRef = useRef<string | null>(null);
 
   const isAdminRoute = new URLSearchParams(window.location.search).get('admin') === 'trustmebro';
@@ -214,6 +258,16 @@ function App() {
           adminTokenRef.current = message.token;
           setIsAdminAuthenticated(true);
           setEntryMessage(null);
+
+          const usernameToSave = adminUsernameRef.current.trim();
+          const passwordToSave = adminPasswordRef.current;
+          if (usernameToSave && passwordToSave) {
+            storedAdminCredentialsRef.current = {
+              username: usernameToSave,
+              password: passwordToSave,
+            };
+            writeStoredAdminCredentials(usernameToSave, passwordToSave);
+          }
           break;
         }
         case 'admin_login_failed': {
@@ -255,9 +309,11 @@ function App() {
   const handleDisconnect = useCallback(() => {
     setConnectionStatus('disconnected');
     setIsJoined(false);
+    setIsAdminAuthenticated(false);
     setLockedTeamName('');
     setBuzzerStatus('disabled');
     setIsEnabling(false);
+    adminTokenRef.current = null;
     clearBuzzCycleRefs();
   }, [clearBuzzCycleRefs]);
 
@@ -273,22 +329,23 @@ function App() {
   }, [connect]);
 
   useEffect(() => {
+    adminUsernameRef.current = adminUsername;
+  }, [adminUsername]);
+
+  useEffect(() => {
+    adminPasswordRef.current = adminPassword;
+  }, [adminPassword]);
+
+  useEffect(() => {
     if (connectionStatus === 'connected') {
       if (!isAdminRoute) {
         send({
           type: 'register_client',
           timestamp: getCurrentTimestamp(),
         });
-      } else if (isAdminAuthenticated && adminUsername && adminPassword) {
-        // Re-authenticate silently on reconnect
-        send({
-          type: 'admin_login',
-          username: adminUsername,
-          password: adminPassword,
-        });
       }
     }
-  }, [connectionStatus, send, isAdminRoute, isAdminAuthenticated, adminUsername, adminPassword]);
+  }, [connectionStatus, send, isAdminRoute]);
 
   useEffect(() => {
     return () => {
@@ -334,6 +391,7 @@ function App() {
         setEntryMessage('Connecting to server...');
         return;
       }
+
       send({
         type: 'admin_login',
         username: adminUsername,
@@ -353,6 +411,28 @@ function App() {
       });
     },
     [send, connectionStatus]
+  );
+
+  const handleDisconnectClient = useCallback(
+    (client: ConnectedClient) => {
+      const token = adminTokenRef.current;
+      if (!token || connectionStatus !== 'connected' || !client.client_id) {
+        return;
+      }
+
+      const label = client.team_name.trim() || client.client_id;
+      const shouldDisconnect = window.confirm(`Disconnect ${label}?`);
+      if (!shouldDisconnect) {
+        return;
+      }
+
+      send({
+        type: 'disconnect_client',
+        token,
+        client_id: client.client_id,
+      });
+    },
+    [connectionStatus, send]
   );
 
   const handleJoin = useCallback(
@@ -380,6 +460,7 @@ function App() {
         name: trimmedName,
       });
 
+      writeStoredClientTeamName(trimmedName);
       setLockedTeamName(trimmedName);
       setIsJoined(true);
       setEntryMessage(null);
@@ -407,6 +488,35 @@ function App() {
       buzzed_at: getCurrentTimestamp(),
     });
   }, [buzzerStatus, hasBuzzed, pendingBuzz, send]);
+
+  const isClickInsideBuzzerCircle = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (event.detail === 0) {
+        return true;
+      }
+
+      const rect = event.currentTarget.getBoundingClientRect();
+      const radius = Math.min(rect.width, rect.height) / 2;
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const deltaX = event.clientX - centerX;
+      const deltaY = event.clientY - centerY;
+
+      return deltaX * deltaX + deltaY * deltaY <= radius * radius;
+    },
+    []
+  );
+
+  const handleBuzzerButtonClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (!isClickInsideBuzzerCircle(event)) {
+        return;
+      }
+
+      handleBuzz();
+    },
+    [handleBuzz, isClickInsideBuzzerCircle]
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -470,6 +580,18 @@ function App() {
           ? 'JOIN NEXT ROUND'
           : 'WAITING FOR BATTLE...';
 
+  const isAdminLoginView = isAdminRoute && !isAdminAuthenticated;
+
+  const visibleConnectedClients = useMemo(
+    () => {
+      if (isAdminRoute) {
+        return isAdminAuthenticated ? connectedClients : [];
+      }
+      return connectedClients.filter((client) => !client.is_hidden);
+    },
+    [connectedClients, isAdminRoute, isAdminAuthenticated]
+  );
+
   return (
     <>
       <svg style={{ width: 0, height: 0, position: 'absolute', zIndex: -1 }}>
@@ -491,22 +613,57 @@ function App() {
       <div id="backdrop-container">
         <div id="left-col" className="column">
           <h2 className="panel-title">CONNECTED WARRIORS</h2>
-          <div className="panel-subtitle">
-            <span id="active-count">{String(connectedCount).padStart(2, '0')}</span> ACTIVE
-          </div>
+          {!isAdminLoginView ? (
+            <div className="panel-subtitle">
+              <span id="active-count">{String(connectedCount).padStart(2, '0')}</span> ACTIVE
+            </div>
+          ) : null}
 
           <ul id="warriors-list" className="warriors-list">
-            {connectedClients.length === 0 ? (
+            {isAdminLoginView ? (
+              <li className="warrior-item">
+                <span>LOGIN TO VIEW</span>
+              </li>
+            ) : visibleConnectedClients.length === 0 ? (
               <li className="warrior-item">
                 <span>NO WARRIORS</span>
               </li>
             ) : (
-              connectedClients.map((client, index) => (
+              visibleConnectedClients.map((client, index) => (
                 <li
-                  key={`${client.team_name}-${index}`}
-                  className={`warrior-item${client.is_you ? ' is-you' : ''}`}
+                  key={`${client.client_id ?? client.team_name}-${index}`}
+                  className={`warrior-item${client.is_you ? ' is-you' : ''}${isAdminRoute ? ' admin-manageable' : ''}`}
                 >
-                  <ScaledText text={client.team_name} maxFontSizeRem={1.4} minFontSizeRem={0.6} />
+                  <span className="warrior-name">
+                    <ScaledText text={client.team_name} maxFontSizeRem={1.4} minFontSizeRem={0.6} />
+                  </span>
+                  {isAdminRoute && (
+                    <button
+                      type="button"
+                      className="disconnect-client-button"
+                      onClick={() => handleDisconnectClient(client)}
+                      disabled={!client.client_id || connectionStatus !== 'connected' || !isAdminAuthenticated}
+                      aria-label={`Disconnect ${client.team_name}`}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="8"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        />
+                        <path
+                          d="M8 16L16 8"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  )}
                 </li>
               ))
             )}
@@ -551,8 +708,8 @@ function App() {
                 </p>
               </div>
             ) : (
-              <div className="admin-controls" style={{ display: 'flex', flexDirection: 'column', gap: '2rem', width: '100%', maxWidth: '440px', margin: 'auto', alignItems: 'center' }}>
-                <h2 style={{ fontFamily: '"Norse", "Cinzel", serif', letterSpacing: '5px', fontSize: '2.5rem', margin: 0, marginBottom: '1rem', textShadow: '2px 2px 4px rgba(0,0,0,0.5)', color: 'var(--paper-light)', textAlign: 'center' }}>
+              <div className="admin-controls" style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(1rem, 2.2vmin, 2rem)', width: '100%', maxWidth: 'min(420px, 50vmin)', margin: 'auto', alignItems: 'center' }}>
+                <h2 style={{ fontFamily: '"Norse", "Cinzel", serif', letterSpacing: 'clamp(2px, 0.6vmin, 5px)', fontSize: 'clamp(1.4rem, 3.3vmin, 2.5rem)', margin: 0, marginBottom: 'clamp(0.5rem, 1.6vmin, 1rem)', textShadow: '2px 2px 4px rgba(0,0,0,0.5)', color: 'var(--paper-light)', textAlign: 'center' }}>
                   {buzzerStatus === 'enabled' ? 'BATTLE IS ACTIVE' : 'BATTLE PAUSED'}
                 </h2>
                 
@@ -766,7 +923,7 @@ function App() {
                   className={`${isAnimating ? 'clicked-animate' : ''} ${isEnabling ? 'enable-animate' : ''}`}
                   aria-label="Buzz in"
                   disabled={buzzerDisabled && !isAnimating && !isEnabling}
-                  onClick={handleBuzz}
+                  onClick={handleBuzzerButtonClick}
                 >
                   <img src="/buzzer.png" alt="Buzzer" />
                 </button>
@@ -780,7 +937,13 @@ function App() {
         <div id="right-col" className="column">
           <h2 className="panel-title">BATTLE TIMELINE</h2>
           <ul id="timeline-list" className="timeline-list">
-            {timeline.length === 0 ? (
+            {isAdminLoginView ? (
+              <li className="timeline-item timeline-empty">
+                <span className="rank-container">
+                  <span className="team-name">LOGIN TO VIEW</span>
+                </span>
+              </li>
+            ) : timeline.length === 0 ? (
               <li className="timeline-item timeline-empty">
                 <span className="rank-container">
                   <span className="team-name">NO STRIKES YET</span>

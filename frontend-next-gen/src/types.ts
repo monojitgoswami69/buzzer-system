@@ -5,6 +5,8 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 export interface ConnectedClient {
   team_name: string;
   is_you: boolean;
+  is_hidden: boolean;
+  client_id?: string;
 }
 
 export interface BuzzResult {
@@ -115,7 +117,20 @@ export interface AdminAction {
   token: string;
 }
 
-export type ClientMessage = RegisterClient | SetName | BuzzMessage | Ping | AdminLogin | AdminAction;
+export interface DisconnectClientAction {
+  type: 'disconnect_client';
+  token: string;
+  client_id: string;
+}
+
+export type ClientMessage =
+  | RegisterClient
+  | SetName
+  | BuzzMessage
+  | Ping
+  | AdminLogin
+  | AdminAction
+  | DisconnectClientAction;
 
 // Admin Server Messages
 export interface AdminLoginSuccess {

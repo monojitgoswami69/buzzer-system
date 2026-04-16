@@ -100,6 +100,8 @@ class WebSocketHandler:
                         await self._handle_disable_buzzer(websocket, data)
                     elif msg_type == "reset_timeline":
                         await self._handle_reset_timeline(websocket, data)
+                    elif msg_type == "disconnect_client":
+                        await self._handle_disconnect_client(websocket, data)
                     elif msg_type == "buzz":
                         await self._handle_buzz(websocket, data)
                     elif msg_type == "ping":
@@ -249,6 +251,37 @@ class WebSocketHandler:
 
         await self.manager.reset_timeline()
         await self.messages.broadcast_timeline_update()
+
+    async def _handle_disconnect_client(self, websocket: WebSocketServerProtocol, data: dict) -> None:
+        if not await self._verify_admin_command(websocket, data):
+            return
+
+        client_id = data.get("client_id")
+        if not isinstance(client_id, str) or not client_id.strip():
+            await self.messages.send_error(
+                websocket,
+                "VALIDATION_ERROR",
+                "disconnect_client.client_id must be a non-empty string",
+            )
+            return
+
+        target_socket = await self.manager.participant_socket_for_client_id(client_id.strip())
+        if target_socket is None:
+            await self.messages.send_error(
+                websocket,
+                "CLIENT_NOT_FOUND",
+                "Client is already disconnected",
+            )
+            return
+
+        try:
+            await target_socket.close(code=4001, reason="Disconnected by admin")
+        except Exception:
+            await self.messages.send_error(
+                websocket,
+                "DISCONNECT_FAILED",
+                "Unable to disconnect client right now",
+            )
 
     async def _handle_buzz(self, websocket: WebSocketServerProtocol, data: dict) -> None:
         if not await self.manager.is_registered_participant(websocket):

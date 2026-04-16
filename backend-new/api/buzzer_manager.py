@@ -81,13 +81,26 @@ class BuzzerManager:
 
     def _connected_clients_payload_locked(self, target_socket: Optional[WebSocketServerProtocol]) -> list[dict]:
         target_client_id = self._target_client_id_locked(target_socket)
-        return [
-            {
+        target_is_admin = bool(target_socket and target_socket in self._admins)
+
+        clients: list[dict] = []
+        for _, session in self._sorted_participant_items_locked():
+            payload = {
                 "team_name": session.team_name,
                 "is_you": bool(target_client_id and session.client_id == target_client_id),
+                "is_hidden": self._is_anonymous(session.team_name),
             }
-            for _, session in self._sorted_participant_items_locked()
-        ]
+            if target_is_admin:
+                payload["client_id"] = session.client_id
+            clients.append(payload)
+        return clients
+
+    def _named_participants_count_locked(self) -> int:
+        return sum(
+            1
+            for session in self._participants.values()
+            if not self._is_anonymous(session.team_name)
+        )
 
     async def is_registered_participant(self, websocket: WebSocketServerProtocol) -> bool:
         async with self._lock:
@@ -352,7 +365,7 @@ class BuzzerManager:
             return {
                 "type": "registration_bootstrap",
                 "status": local_status,
-                "connected_clients_count": len(self._participants),
+                "connected_clients_count": self._named_participants_count_locked(),
                 "clients": self._connected_clients_payload_locked(websocket),
                 "timeline": self._timeline_payload_locked(websocket),
             }
@@ -361,7 +374,7 @@ class BuzzerManager:
         async with self._lock:
             return {
                 "type": "connected_clients_update",
-                "connected_clients_count": len(self._participants),
+                "connected_clients_count": self._named_participants_count_locked(),
                 "clients": self._connected_clients_payload_locked(websocket),
             }
 
@@ -399,6 +412,16 @@ class BuzzerManager:
     async def all_participant_sockets(self) -> list[WebSocketServerProtocol]:
         async with self._lock:
             return list(self._participants.keys())
+
+    async def participant_socket_for_client_id(
+        self,
+        client_id: str,
+    ) -> Optional[WebSocketServerProtocol]:
+        async with self._lock:
+            for websocket, participant in self._participants.items():
+                if participant.client_id == client_id:
+                    return websocket
+            return None
 
     async def all_admin_sockets(self) -> list[WebSocketServerProtocol]:
         async with self._lock:
