@@ -30,6 +30,7 @@ class TimelineEntry:
     client_id: str
     team_name: str
     reaction_time_ms: float
+    server_received_at: float = 0.0
     rank: int = 0
 
 

@@ -15,6 +15,10 @@ const MID_ROUND_ENTRY_MESSAGE = "you aren't allowed to enter mid-round";
 const CLIENT_TEAM_NAME_STORAGE_KEY = 'buzzer_client_team_name';
 const ADMIN_USERNAME_STORAGE_KEY = 'buzzer_admin_username';
 const ADMIN_PASSWORD_STORAGE_KEY = 'buzzer_admin_password';
+const reactionTimeFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
 
 function readStoredAdminCredentials(): { username: string; password: string } {
   try {
@@ -69,15 +73,28 @@ function mapBuzzRejection(code: BuzzRejectedCode, reason: string): string {
 }
 
 function getCurrentTimestamp(): number {
+  if (typeof performance !== 'undefined' && Number.isFinite(performance.timeOrigin)) {
+    return (performance.timeOrigin + performance.now()) / 1000;
+  }
+
   return Date.now() / 1000;
 }
 
 function formatReactionTime(ms: number): string {
   if (!Number.isFinite(ms)) {
-    return '0.0';
+    return '0';
   }
 
-  return ms.toFixed(1);
+  const normalized = Math.round(ms * 100) / 100;
+  return reactionTimeFormatter.format(normalized);
+}
+
+function getWholeMilliseconds(ms: number): number {
+  if (!Number.isFinite(ms)) {
+    return 0;
+  }
+
+  return Math.max(0, Math.trunc(ms));
 }
 
 function pseudoRandom(seed: number): number {
@@ -131,6 +148,15 @@ function App() {
   const [connectedClients, setConnectedClients] = useState<ConnectedClient[]>([]);
   const [connectedCount, setConnectedCount] = useState(0);
   const [timeline, setTimeline] = useState<BuzzResult[]>([]);
+
+  const wholeMsCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const item of timeline) {
+      const wholeMs = getWholeMilliseconds(item.reaction_time_ms);
+      counts.set(wholeMs, (counts.get(wholeMs) ?? 0) + 1);
+    }
+    return counts;
+  }, [timeline]);
 
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [pendingBuzz, setPendingBuzz] = useState(false);
@@ -950,21 +976,29 @@ function App() {
                 </span>
               </li>
             ) : (
-              timeline.map((item) => (
-                <li
-                  key={`${item.rank}-${item.team_name}-${item.reaction_time_ms}`}
-                  className={`timeline-item${item.is_you ? ' is-you' : ''}`}
-                >
-                  <span className="rank-container">
-                    <span className="rank">#{item.rank}</span>
-                    <span className="team-name">{item.team_name}</span>
-                  </span>
-                  <span className="reaction-time">
-                    <span className="time-num">+{formatReactionTime(item.reaction_time_ms)}</span>
-                    <span className="time-unit">ms</span>
-                  </span>
-                </li>
-              ))
+              timeline.map((item) => {
+                const wholeMs = getWholeMilliseconds(item.reaction_time_ms);
+                const shouldShowDecimals = (wholeMsCounts.get(wholeMs) ?? 0) > 1;
+                const reactionTimeText = shouldShowDecimals
+                  ? formatReactionTime(item.reaction_time_ms)
+                  : String(wholeMs);
+
+                return (
+                  <li
+                    key={`${item.rank}-${item.team_name}-${item.reaction_time_ms}`}
+                    className={`timeline-item${item.is_you ? ' is-you' : ''}`}
+                  >
+                    <span className="rank-container">
+                      <span className="rank">#{item.rank}</span>
+                      <span className="team-name">{item.team_name}</span>
+                    </span>
+                    <span className="reaction-time">
+                      <span className="time-num">{reactionTimeText}</span>
+                      <span className="time-unit"> ms</span>
+                    </span>
+                  </li>
+                );
+              })
             )}
           </ul>
         </div>

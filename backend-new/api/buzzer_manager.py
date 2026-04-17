@@ -67,16 +67,43 @@ class BuzzerManager:
             return None
         return participant.client_id
 
+    @staticmethod
+    def _truncate_to_centiseconds(raw_ms: float) -> int:
+        # Truncate (not round) to 2 decimals so lower reaction times stay lower.
+        return max(0, math.floor((raw_ms * 100.0) + 1e-9))
+
+    def _public_reaction_times_locked(self) -> list[float]:
+        """
+        Build frontend-safe reaction times.
+
+        Ranking always uses full precision reaction_time_ms. Public values are
+        truncated to 2 decimals and bumped by 0.01ms when needed so displayed
+        order never contradicts rank.
+        """
+        public_centis: list[int] = []
+        previous_centis: Optional[int] = None
+
+        for item in self._timeline:
+            centis = self._truncate_to_centiseconds(item.reaction_time_ms)
+            if previous_centis is not None and centis <= previous_centis:
+                centis = previous_centis + 1
+
+            public_centis.append(centis)
+            previous_centis = centis
+
+        return [centis / 100.0 for centis in public_centis]
+
     def _timeline_payload_locked(self, target_socket: Optional[WebSocketServerProtocol]) -> list[dict]:
         target_client_id = self._target_client_id_locked(target_socket)
+        public_reaction_times = self._public_reaction_times_locked()
         return [
             {
                 "team_name": item.team_name,
-                "reaction_time_ms": round(item.reaction_time_ms, 3),
+                "reaction_time_ms": public_reaction_times[index],
                 "rank": item.rank,
                 "is_you": bool(target_client_id and item.client_id == target_client_id),
             }
-            for item in self._timeline
+            for index, item in enumerate(self._timeline)
         ]
 
     def _connected_clients_payload_locked(self, target_socket: Optional[WebSocketServerProtocol]) -> list[dict]:
@@ -339,10 +366,13 @@ class BuzzerManager:
                 client_id=participant.client_id,
                 team_name=participant.team_name,
                 reaction_time_ms=reaction_time_ms,
+                server_received_at=time.time(),
                 rank=0,
             )
             self._timeline.append(entry)
-            self._timeline.sort(key=lambda item: item.reaction_time_ms)
+            self._timeline.sort(
+                key=lambda item: (item.reaction_time_ms, item.server_received_at, item.client_id)
+            )
             for idx, item in enumerate(self._timeline, start=1):
                 item.rank = idx
 
