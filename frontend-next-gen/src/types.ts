@@ -64,6 +64,7 @@ export type BuzzRejectedCode =
   | 'TIMESTAMP_BEFORE_ENABLE'
   | 'TIMESTAMP_TOO_LATE'
   | 'TIMESTAMP_ORDER_INVALID'
+  | 'REACTION_TOO_FAST'
   | 'RATE_LIMITED'
   | string;
 

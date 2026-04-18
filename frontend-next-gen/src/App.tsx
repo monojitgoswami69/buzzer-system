@@ -19,6 +19,10 @@ const reactionTimeFormatter = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
+const AUTO_CLICK_SAMPLE_SIZE = 10;
+const AUTO_CLICK_BLOCK_MS = 5000;
+const AUTO_CLICK_MAX_BLOCKED_GAP_MS = 100;
+const AUTO_CLICK_BLOCK_MESSAGE = 'Auto-clicker pattern detected. Buzzing is blocked for 5 seconds.';
 
 function readStoredAdminCredentials(): { username: string; password: string } {
   try {
@@ -97,6 +101,25 @@ function getWholeMilliseconds(ms: number): number {
   return Math.max(0, Math.trunc(ms));
 }
 
+function isSuspiciousAutoClickPattern(gapsMs: number[]): boolean {
+  if (gapsMs.length < AUTO_CLICK_SAMPLE_SIZE) {
+    return false;
+  }
+
+  const roundedGaps = gapsMs.map((gapMs) => Math.round(gapMs));
+  const firstRoundedGap = roundedGaps[0];
+
+  if (firstRoundedGap < 0 || firstRoundedGap > AUTO_CLICK_MAX_BLOCKED_GAP_MS) {
+    return false;
+  }
+
+  if (!roundedGaps.every((gapMs) => gapMs === firstRoundedGap)) {
+    return false;
+  }
+
+  return true;
+}
+
 function pseudoRandom(seed: number): number {
   const value = Math.sin(seed) * 10000;
   return value - Math.floor(value);
@@ -164,9 +187,11 @@ function App() {
   const [isEnabling, setIsEnabling] = useState(false);
   const [isRoundArmed, setIsRoundArmed] = useState(false);
   const [buzzMessage, setBuzzMessage] = useState<string | null>(null);
+  const [autoClickBlockedUntilMs, setAutoClickBlockedUntilMs] = useState<number | null>(null);
 
   const challengeRef = useRef<string | null>(null);
   const clientReceivedAtRef = useRef<number | null>(null);
+  const recentBuzzGapHistoryMsRef = useRef<number[]>([]);
   const teamNameRef = useRef<HTMLDivElement>(null);
   const clickAnimationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const enablingAnimationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -339,7 +364,9 @@ function App() {
     setLockedTeamName('');
     setBuzzerStatus('disabled');
     setIsEnabling(false);
+    setAutoClickBlockedUntilMs(null);
     adminTokenRef.current = null;
+    recentBuzzGapHistoryMsRef.current = [];
     clearBuzzCycleRefs();
   }, [clearBuzzCycleRefs]);
 
@@ -386,6 +413,32 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (autoClickBlockedUntilMs === null) {
+      return;
+    }
+
+    const remainingMs = autoClickBlockedUntilMs - Date.now();
+    if (remainingMs <= 0) {
+      setAutoClickBlockedUntilMs(null);
+      setBuzzMessage((currentMessage) =>
+        currentMessage === AUTO_CLICK_BLOCK_MESSAGE ? null : currentMessage
+      );
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      setAutoClickBlockedUntilMs(null);
+      setBuzzMessage((currentMessage) =>
+        currentMessage === AUTO_CLICK_BLOCK_MESSAGE ? null : currentMessage
+      );
+    }, remainingMs);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [autoClickBlockedUntilMs]);
+
+  useEffect(() => {
     if (isJoined && teamNameRef.current) {
       const el = teamNameRef.current;
       el.style.fontSize = '4.5rem';
@@ -402,13 +455,40 @@ function App() {
     }
   }, [isJoined, lockedTeamName]);
 
+  const isAutoClickBlocked =
+    autoClickBlockedUntilMs !== null &&
+    autoClickBlockedUntilMs > Date.now();
+
   const isBuzzAllowed =
     buzzerStatus === 'enabled' &&
     !hasBuzzed &&
     !pendingBuzz &&
-    isRoundArmed;
+    isRoundArmed &&
+    !isAutoClickBlocked;
 
   const buzzerDisabled = !isBuzzAllowed;
+
+  const trackBuzzGapAndMaybeBlockAutoClicker = useCallback((gapMs: number): boolean => {
+    if (!Number.isFinite(gapMs) || gapMs < 0) {
+      recentBuzzGapHistoryMsRef.current = [];
+      return false;
+    }
+
+    const updatedGapHistory = [...recentBuzzGapHistoryMsRef.current, gapMs];
+    if (updatedGapHistory.length > AUTO_CLICK_SAMPLE_SIZE) {
+      updatedGapHistory.shift();
+    }
+    recentBuzzGapHistoryMsRef.current = updatedGapHistory;
+
+    if (!isSuspiciousAutoClickPattern(updatedGapHistory)) {
+      return false;
+    }
+
+    recentBuzzGapHistoryMsRef.current = [];
+    setAutoClickBlockedUntilMs(Date.now() + AUTO_CLICK_BLOCK_MS);
+    setBuzzMessage(AUTO_CLICK_BLOCK_MESSAGE);
+    return true;
+  }, []);
 
   const handleAdminLogin = useCallback(
     (event: React.FormEvent) => {
@@ -495,6 +575,11 @@ function App() {
   );
 
   const handleBuzz = useCallback(() => {
+    if (autoClickBlockedUntilMs !== null && autoClickBlockedUntilMs > Date.now()) {
+      setBuzzMessage(AUTO_CLICK_BLOCK_MESSAGE);
+      return;
+    }
+
     if (
       hasBuzzed ||
       pendingBuzz ||
@@ -505,15 +590,28 @@ function App() {
       return;
     }
 
+    const buzzedAt = getCurrentTimestamp();
+    const localReactionGapMs = (buzzedAt - clientReceivedAtRef.current) * 1000.0;
+    if (trackBuzzGapAndMaybeBlockAutoClicker(localReactionGapMs)) {
+      return;
+    }
+
     setPendingBuzz(true);
 
     send({
       type: 'buzz',
       challenge: challengeRef.current,
       client_received_at: clientReceivedAtRef.current,
-      buzzed_at: getCurrentTimestamp(),
+      buzzed_at: buzzedAt,
     });
-  }, [buzzerStatus, hasBuzzed, pendingBuzz, send]);
+  }, [
+    autoClickBlockedUntilMs,
+    buzzerStatus,
+    hasBuzzed,
+    pendingBuzz,
+    send,
+    trackBuzzGapAndMaybeBlockAutoClicker,
+  ]);
 
   const isClickInsideBuzzerCircle = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -598,6 +696,8 @@ function App() {
 
   const statusText = hasBuzzed
     ? 'STRIKE SUCCESSFUL'
+    : isAutoClickBlocked
+      ? 'AUTO-CLICK BLOCKED'
     : pendingBuzz
       ? 'STRIKE SENT...'
       : buzzerStatus === 'enabled'
