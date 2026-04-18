@@ -362,6 +362,13 @@ class BuzzerManager:
                 )
 
             reaction_time_ms = (buzzed_at - client_received_at) * 1000.0
+            if reaction_time_ms < config.buzzer.min_reaction_time_ms:
+                return BuzzOutcome(
+                    accepted=False,
+                    code="REACTION_TOO_FAST",
+                    reason="buzzed too fast",
+                )
+
             entry = TimelineEntry(
                 client_id=participant.client_id,
                 team_name=participant.team_name,

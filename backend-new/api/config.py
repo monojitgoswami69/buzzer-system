@@ -116,6 +116,7 @@ class ParticipantConfig:
 class BuzzerConfig:
     clock_skew_tolerance_sec: float = field(default_factory=lambda: _get_float_env("CLOCK_SKEW_SEC", 1.0))
     max_latency_tolerance_sec: float = field(default_factory=lambda: _get_float_env("MAX_LATENCY_SEC", 10.0))
+    min_reaction_time_ms: float = field(default_factory=lambda: _get_float_env("MIN_REACTION_MS", 20.0))
     challenge_bytes: int = field(default_factory=lambda: _get_int_env("CHALLENGE_BYTES", 32))
 
     def validate(self) -> list[str]:
@@ -124,6 +125,8 @@ class BuzzerConfig:
             errors.append("CLOCK_SKEW_SEC must be >= 0")
         if self.max_latency_tolerance_sec < 0:
             errors.append("MAX_LATENCY_SEC must be >= 0")
+        if self.min_reaction_time_ms < 0:
+            errors.append("MIN_REACTION_MS must be >= 0")
         if self.challenge_bytes < 16:
             errors.append("CHALLENGE_BYTES must be >= 16")
         return errors

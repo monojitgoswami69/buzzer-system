@@ -104,7 +104,8 @@ Rules:
 4. client_received_at must not be before server enable timestamp beyond CLOCK_SKEW_SEC.
 5. client_received_at must not be after server enable timestamp beyond MAX_LATENCY_SEC.
 6. buzzed_at must be >= client_received_at.
-7. Buzz attempts are rate-limited per participant.
+7. reaction_time_ms must be >= MIN_REACTION_MS.
+8. Buzz attempts are rate-limited per participant.
 
 Reaction time formula:
 
@@ -353,7 +354,8 @@ buzz_rejected.code:
 7. TIMESTAMP_BEFORE_ENABLE
 8. TIMESTAMP_TOO_LATE
 9. TIMESTAMP_ORDER_INVALID
-10. RATE_LIMITED
+10. REACTION_TOO_FAST
+11. RATE_LIMITED
 
 error.code:
 
@@ -391,12 +393,13 @@ Optional:
 12. NAME_DEBOUNCE_MS (default 100)
 13. CLOCK_SKEW_SEC (default 1.0)
 14. MAX_LATENCY_SEC (default 10.0)
-15. CHALLENGE_BYTES (default 32)
-16. ADMIN_TOKEN_BYTES (default 32, used for JWT session ID entropy)
-17. ADMIN_SESSION_TTL_SEC (default 86400)
-18. MAX_LOGIN_ATTEMPTS (default 5)
-19. MAX_BUZZ_ATTEMPTS (default 30)
-20. LOG_LEVEL (default INFO)
+15. MIN_REACTION_MS (default 20.0)
+16. CHALLENGE_BYTES (default 32)
+17. ADMIN_TOKEN_BYTES (default 32, used for JWT session ID entropy)
+18. ADMIN_SESSION_TTL_SEC (default 86400)
+19. MAX_LOGIN_ATTEMPTS (default 5)
+20. MAX_BUZZ_ATTEMPTS (default 30)
+21. LOG_LEVEL (default INFO)
 
 ## 11. Notes
 

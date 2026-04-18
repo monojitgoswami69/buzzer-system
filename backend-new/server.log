@@ -1,0 +1,28 @@
+2026-04-18 16:18:00 | INFO     | api.server | uvloop enabled
+2026-04-18 16:18:00 | INFO     | websockets.server | server listening on 127.0.0.1:8876
+2026-04-18 16:18:00 | INFO     | api.server | backend-new websocket server running on ws://127.0.0.1:8876
+2026-04-18 16:18:00 | INFO     | api.server | health endpoint available at http://127.0.0.1:8876/health
+2026-04-18 16:18:01 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:01 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:01 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:01 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:01 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:01 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:01 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:01 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:02 | INFO     | websockets.server | connection open
+2026-04-18 16:18:02 | INFO     | websockets.server | connection open
+2026-04-18 16:18:08 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:08 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:19 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:19 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:19 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:19 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:19 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:19 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:19 | INFO     | websockets.server | connection rejected (200 OK)
+2026-04-18 16:18:19 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:19 | INFO     | websockets.server | connection open
+2026-04-18 16:18:19 | INFO     | websockets.server | connection open
+2026-04-18 16:18:26 | INFO     | websockets.server | connection closed
+2026-04-18 16:18:26 | INFO     | websockets.server | connection closed
