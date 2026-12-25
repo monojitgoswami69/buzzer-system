@@ -1,0 +1,23 @@
+{
+  "name": "buzzer-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix worker run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "typecheck": "npm --prefix worker run typecheck && npm --prefix frontend run typecheck",
+    "lint": "npm --prefix frontend run lint",
+    "build": "npm --prefix frontend run build && npm --prefix worker run typecheck",
+    "test:host-auth": "npm --prefix worker run test:host-auth",
+    "test:integration": "node --test tests/integration.test.mjs",
+    "test:load": "node tests/load.mjs",
+    "test:restart:prepare": "node tests/restart-recovery.mjs prepare",
+    "test:restart:check": "node tests/restart-recovery.mjs check",
+    "deploy:dry-run": "npm --prefix frontend run build && npm --prefix worker run deploy -- --dry-run",
+    "deploy": "npm --prefix frontend run build && npm --prefix worker run deploy"
+  },
+  "devDependencies": {
+    "ws": "8.18.3"
+  }
+}

@@ -1,0 +1,51 @@
+name = "buzzer-next-gen"
+main = "src/index.ts"
+compatibility_date = "2026-12-05"
+workers_dev = true
+
+[vars]
+WINDOW_MS = "2000"
+ALLOW_LOCALHOST_HOST = "false"
+ACCESS_ISSUER = ""
+ACCESS_AUDIENCE = ""
+HOST_EMAIL_ALLOWLIST = ""
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO"]
+
+[dev]
+ip = "127.0.0.1"
+port = 8787
+
+[assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[env.production]
+workers_dev = false
+
+[env.production.vars]
+WINDOW_MS = "2000"
+ALLOW_LOCALHOST_HOST = "false"
+ACCESS_ISSUER = ""
+ACCESS_AUDIENCE = ""
+HOST_EMAIL_ALLOWLIST = ""
+
+[[env.production.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDO"
+
+[[env.production.migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDO"]
+
+[env.production.assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
